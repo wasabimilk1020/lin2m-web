@@ -69,6 +69,7 @@ export default function App() {
   const [token,setToken]=useState(readToken)
   const connection=useConnection(token)
   const [pcId,setPcId]=useState('PC01')
+  const [historyName,setHistoryName]=useState('')
   const [page,setPage]=useState<Page>('home')
   const [menu,setMenu]=useState<Menu|null>(null)
   const [notice,setNotice]=useState<{text:string;error:boolean}|null>(null)
@@ -112,20 +113,20 @@ export default function App() {
     <header className="app-header"><div className="brand"><img src="/icon-192.png" alt=""/><div><h1>Lin2M Manager</h1><p>원격 관리</p></div></div>
       <div className="header-actions"><span className="server-online"><span className="dot online"/>연결됨</span><button type="button" className="compact" onClick={logout}>연결 종료</button></div>
     </header>
-    <PcTabs state={state} pc={pc} choose={id=>{setPcId(id);setMenu(null)}}/>
+    <PcTabs state={state} pc={pc} choose={id=>{setPcId(id);setHistoryName('');setMenu(null)}}/>
     {notice&&<div role="status" className={'notice'+(notice.error?' warning':'')}><span>{notice.text}</span><button type="button" aria-label="메시지 닫기" onClick={()=>setNotice(null)}>×</button></div>}
     <main className={'workspace '+(page==='home'?'home':'secondary')}>
       {page==='home'&&<>
         <div className="control-column">
-          <Characters pc={pc} state={state} busy={busy} mutate={mutate} openErrors={()=>navigate('history')}/>
+          <Characters pc={pc} state={state} busy={busy} mutate={mutate} openErrors={()=>{setHistoryName('');navigate('history')}} historyName={historyName} openHistory={name=>{setHistoryName(name);if(!window.matchMedia('(min-width:950px)').matches)navigate('history')}}/>
           <StatusControls pc={pc} state={state} busy={busy} mutate={mutate} openInterval={()=>setMenu({kind:'interval',pc:pc.id})}/>
           <div className="group-heading"><h2>명령 실행</h2><span className="muted small">길게 누르기 / 우클릭: 메뉴</span></div>
           <CommandGroups key={pc.id} pc={pc} disabled={busy} run={cmd=>void run(pc,cmd)}
             menu={cmd=>setMenu({kind:'command',pc:pc.id,cmd})} subgroup={(name,items)=>setMenu({kind:'subgroup',pc:pc.id,name,items})}/>
         </div>
-        <aside className="desktop-history"><History key={pc.id} state={state} pc={pc} request={request} mutate={mutate} busy={busy} compact/></aside>
+        <aside className="desktop-history"><History key={pc.id+':'+historyName} state={state} pc={pc} request={request} mutate={mutate} busy={busy} historyName={historyName} setHistoryName={setHistoryName} compact/></aside>
       </>}
-      {page==='history'&&<History key={pc.id} state={state} pc={pc} request={request} mutate={mutate} busy={busy}/>}
+      {page==='history'&&<History key={pc.id+':'+historyName} state={state} pc={pc} request={request} mutate={mutate} busy={busy} historyName={historyName} setHistoryName={setHistoryName}/>}
       {page==='schedule'&&<Schedule state={state} mutate={mutate} busy={busy}/>}
       {page==='diamonds'&&<Diamonds state={state} request={request} mutate={mutate} busy={busy}/>}
       {page==='images'&&<Images key={pc.id} state={state} pc={pc} request={request}/>}

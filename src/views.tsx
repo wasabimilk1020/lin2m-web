@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Snapshot, Pc, HistoryRow, DiamondRow, Request, Mutate, ImageItem } from './types'
 import { Panel, Toggle } from './components'
 
-export function Characters({pc, state, busy, mutate, openErrors}: {pc: Pc; state: Snapshot; busy: boolean; mutate: Mutate; openErrors: () => void}) {
+export function Characters({pc, state, busy, mutate, openErrors, historyName, openHistory}: {pc: Pc; state: Snapshot; busy: boolean; mutate: Mutate; openErrors: () => void; historyName: string; openHistory: (name: string) => void}) {
   const all = pc.characters.length > 0 && pc.characters.every(n => pc.selected.includes(n))
   const change = (names: string[]) => void mutate({action:'select',pc:pc.id,names})
   return <Panel title="캐릭터 상태" action={<span className="muted small">{pc.selected.length}/{pc.characters.length} 선택</span>}>
@@ -16,7 +16,7 @@ export function Characters({pc, state, busy, mutate, openErrors}: {pc: Pc; state
       const errors = state.errors.filter(r => r[1]===pc.id && r[2]===name)
       const log = pc.logs[name]
       return <div className="character" key={name}>
-        <label className="check-label character-name"><input type="checkbox" checked={pc.selected.includes(name)} disabled={busy || !pc.online} onChange={e => change(e.target.checked ? [...pc.selected,name] : pc.selected.filter(n=>n!==name))}/><strong>{name}</strong></label>
+        <div className="check-label character-name"><input aria-label={name+' 실행 대상 선택'} type="checkbox" checked={pc.selected.includes(name)} disabled={busy || !pc.online} onChange={e => change(e.target.checked ? [...pc.selected,name] : pc.selected.filter(n=>n!==name))}/><button type="button" className="character-history-name" aria-pressed={historyName===name} onClick={()=>openHistory(name)}><strong>{name}</strong></button></div>
         <div className={'character-info' + (errors.length ? ' error-text' : '')}>{errors.length ? <button className="text-button" onClick={openErrors}>{errors[0][5] || '확인 필요'}{errors.length > 1 ? ' +' + (errors.length-1) : ''}</button> : <span>{log?.message || '대기'}</span>}<small>{log?.time?.slice(-5) || '—'}</small></div>
       </div>
     })}
@@ -34,7 +34,7 @@ export function StatusControls({pc,state,busy,mutate,openInterval}: {pc: Pc; sta
   </Panel>
 }
 type HistoryData = {records: HistoryRow[]; truncated: boolean}
-export function History({state,pc,request,mutate,busy,compact = false}: {state: Snapshot; pc: Pc; request: Request; mutate: Mutate; busy: boolean; compact?: boolean}) {
+export function History({state,pc,request,mutate,busy,compact = false, historyName, setHistoryName}: {state: Snapshot; pc: Pc; request: Request; mutate: Mutate; busy: boolean; compact?: boolean; historyName: string; setHistoryName: (name: string) => void}) {
   const [day,setDay]=useState(state.today)
   const [data,setData]=useState<HistoryData|null>(null)
   const [all,setAll]=useState(false)
@@ -48,14 +48,15 @@ export function History({state,pc,request,mutate,busy,compact = false}: {state: 
     void request<HistoryData>({action:'history',day:requestDay}).then(result=>{if(active&&result){setData(result);setError('')}}).catch(e=>{if(active)setError(String(e.message || e))})
     return ()=>{active=false}
   },[request,requestDay,state.historyRev,refresh])
-  const rows=(data?.records || []).filter(r=>(all || r[1]===pc.id) && (!failures || state.failureResults.includes(r[4])))
+  const rows=(data?.records || []).filter(r=>(all || r[1]===pc.id) && (!historyName || r[2]===historyName) && (!failures || state.failureResults.includes(r[4])))
   const min = new Date(state.today+'T12:00:00Z'); min.setUTCDate(min.getUTCDate()-29)
-  const activeErrors = state.errors.filter(r=>all || r[1]===pc.id)
+  const activeErrors = state.errors.filter(r=>(all || r[1]===pc.id) && (!historyName || r[2]===historyName))
   return <Panel title={compact?'상세 실행 이력':'실행 이력'} action={<button className="compact" type="button" onClick={()=>setRefresh(n=>n+1)}>갱신</button>}>
     <div className="history-tools"><input aria-label="이력 날짜" type="date" value={requestDay} min={min.toISOString().slice(0,10)} max={state.today} onChange={e=>{setData(null);setDay(e.target.value)}}/>
-      <button type="button" className={all?'active':''} onClick={()=>setAll(v=>!v)}>{all?'전체 PC':pc.id}</button>
+      <button type="button" className={all?'active':''} onClick={()=>{setHistoryName('');setAll(v=>!v)}}>{all?'전체 PC':pc.id}</button>
       <button type="button" className={failures?'active':''} onClick={()=>setFailures(v=>!v)}>실패만</button>
     </div>
+    <label className="field">캐릭터별 실행 이력<select value={historyName} onChange={e=>{setAll(false);setLimit(100);setHistoryName(e.target.value)}}><option value="">전체 캐릭터</option>{pc.characters.map(name=><option key={name} value={name}>{name}</option>)}</select></label>
     {activeErrors.length>0 && <section className="active-errors"><h3>미해결 오류 {activeErrors.length}건</h3>{activeErrors.map(r=><div key={r[0]} className="error-row"><div><strong>{r[1]} · {r[2]}</strong><p>{r[3]} · {r[5] || state.resultLabels[r[4]]}</p></div><button type="button" disabled={busy} onClick={()=>{if(confirm('오류 표시만 해제할까요? 실행 이력은 유지돼요.'))void mutate({action:'resolve',pc:r[1],id:r[0],stamp:r[6],manual:false},'오류 표시 해제')}}>해제</button></div>)}</section>}
     {error && <div className="empty error-text">{error}</div>}
     {!data && !error ? <div className="empty">이력 불러오는 중…</div> : rows.length===0 && !error && <div className="empty">표시할 실행 이력이 없습니다.</div>}
