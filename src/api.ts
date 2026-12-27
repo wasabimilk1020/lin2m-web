@@ -5,6 +5,7 @@ import type { Ack, Payload, Snapshot } from './types'
 export function useConnection(token: string) {
   const ref = useRef<Socket | null>(null)
   const [state, setState] = useState<Snapshot | null>(null)
+  const [endedByPc, setEndedByPc] = useState<Record<string, string[]>>({})
   const [connected, setConnected] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -14,6 +15,23 @@ export function useConnection(token: string) {
       reconnection: true, reconnectionDelay: 1000, reconnectionDelayMax: 5000,
     })
     ref.current = socket
+    let previous: Snapshot | null = null
+    let ended: Record<string, string[]> = {}
+    const applySnapshot = (next: Snapshot | null) => {
+      const updated: Record<string, string[]> = {}
+      for (const pc of next?.pcs ?? []) {
+        if (!pc.online) continue
+        const old = previous?.pcs.find(p => p.id === pc.id)
+        if (!old?.online) continue
+        const removed = old.running.filter(name => !pc.running.includes(name))
+        const added = pc.running.some(name => !old.running.includes(name))
+        updated[pc.id] = removed.length ? removed : added ? [] : ended[pc.id] ?? []
+      }
+      previous = next
+      ended = updated
+      setEndedByPc(updated)
+      setState(next)
+    }
     let pending = false
     let version = 0
     const refreshSnapshot = () => {
@@ -24,7 +42,7 @@ export function useConnection(token: string) {
         pending = false
         if (!socket.connected || requestedVersion !== version) return
         if (!err && ack?.ok) {
-          setState(ack.data)
+          applySnapshot(ack.data)
           setError('')
         } else setError('서버 상태를 불러오지 못했어. 다시 연결해 주세요.')
       })
@@ -41,11 +59,11 @@ export function useConnection(token: string) {
     })
     document.addEventListener('visibilitychange', refreshOnReturn)
     window.addEventListener('focus', refreshOnReturn)
-    socket.on('state', (next: Snapshot) => { if (socket.connected) { version++; setState(next) } })
-    socket.on('disconnect', () => { version++; pending = false; setConnected(false); setState(null) })
+    socket.on('state', (next: Snapshot) => { if (socket.connected) { version++; applySnapshot(next) } })
+    socket.on('disconnect', () => { version++; pending = false; setConnected(false); applySnapshot(null) })
     socket.on('connect_error', (err: Error) => {
       setConnected(false)
-      setState(null)
+      applySnapshot(null)
       setError(err.message === 'Connection rejected by server' ? '접속 키가 올바르지 않거나 접속 한도를 초과했어요.' : '서버에 연결할 수 없어요. 접속 키와 서버 상태를 확인해 주세요.')
     })
     socket.connect()
@@ -75,7 +93,8 @@ export function useConnection(token: string) {
     ref.current?.disconnect()
     setConnected(false)
     setState(null)
+    setEndedByPc({})
     setError('')
   }, [])
-  return {state: token && connected ? state : null, connected: !!token && connected, error, request, reconnect, logout}
+  return {endedByPc, state: token && connected ? state : null, connected: !!token && connected, error, request, reconnect, logout}
 }

@@ -118,7 +118,7 @@ export default function App() {
     <main className={'workspace '+(page==='home'?'home':'secondary')}>
       {page==='home'&&<>
         <div className="control-column">
-          <RunningStatus key={'running:'+pc.id} pc={pc} state={state}/>
+          <RunningStatus key={'running:'+pc.id} pc={pc} state={state} ended={connection.endedByPc[pc.id] ?? []}/>
           <Characters key={'characters:'+pc.id} pc={pc} state={state} busy={busy} mutate={mutate} openErrors={()=>{setHistoryName('');navigate('history')}}/>
           <StatusControls key={'status:'+pc.id} pc={pc} state={state} busy={busy} mutate={mutate} openInterval={()=>setMenu({kind:'interval',pc:pc.id})}/>
           <div className="group-heading"><h2>명령 실행</h2><span className="muted small">길게 누르기 / 우클릭: 메뉴</span></div>

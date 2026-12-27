@@ -82,18 +82,7 @@ export function PcTabs({state, pc, choose}: {state: Snapshot; pc: Pc; choose: (i
   })}</div>
 }
 
-export function RunningStatus({pc,state}: {pc: Pc; state: Snapshot}) {
-  const previous = useRef<string[]>([])
-  const [ended,setEnded] = useState<string[]>([])
-  const signature = JSON.stringify(pc.running)
-  useEffect(() => {
-    const current: string[] = JSON.parse(signature)
-    const removed = previous.current.filter(name => !current.includes(name))
-    previous.current = pc.online ? current : []
-    if (!pc.online) {setEnded([]);return}
-    if (removed.length) setEnded(removed)
-    else if (current.length) setEnded([])
-  },[signature,pc.online])
+export function RunningStatus({pc,state,ended}: {pc: Pc; state: Snapshot; ended: string[]}) {
   const label = (name: string) => name==='status_check_button' ? 'Status Check' : name
   return <Panel title="루틴 진행 상태" className="running-panel" action={<span className="muted small">{pc.id} · {pc.online ? pc.running.length ? pc.running.length+'건 처리 중' : '대기 중' : '미접속'}</span>}>
     <div className="running-flow" role="status" aria-live="polite">
