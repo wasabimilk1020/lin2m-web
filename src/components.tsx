@@ -77,8 +77,36 @@ export function PcTabs({state, pc, choose}: {state: Snapshot; pc: Pc; choose: (i
       className={'pc-tab' + (pc.id === p.id ? ' active' : '') + (error ? ' error' : '')}>
       <span className={'dot ' + (p.online ? 'online' : 'offline')} title={p.online ? '접속' : '미접속'}/>
       <span>{p.id}</span>{p.status && <span className="status-check" title="상태 확인 ON">✓</span>}
+      {p.online && p.running.length>0 && <span className="pc-running" title={p.running.join(", ")}><span className="running-dot"/>{p.running.length}건</span>}
     </button>
   })}</div>
+}
+
+export function RunningStatus({pc,state}: {pc: Pc; state: Snapshot}) {
+  const previous = useRef<string[]>([])
+  const [ended,setEnded] = useState<string[]>([])
+  const signature = JSON.stringify(pc.running)
+  useEffect(() => {
+    const current: string[] = JSON.parse(signature)
+    const removed = previous.current.filter(name => !current.includes(name))
+    previous.current = pc.online ? current : []
+    if (!pc.online) {setEnded([]);return}
+    if (removed.length) setEnded(removed)
+    else if (current.length) setEnded([])
+  },[signature,pc.online])
+  const label = (name: string) => name==='status_check_button' ? 'Status Check' : name
+  return <Panel title="루틴 진행 상태" className="running-panel" action={<span className="muted small">{pc.id} · {pc.online ? pc.running.length ? pc.running.length+'건 처리 중' : '대기 중' : '미접속'}</span>}>
+    <div className="running-flow" role="status" aria-live="polite">
+      {pc.online && ended.map(name => {
+        const failed = state.errors.some(r=>r[1]===pc.id && r[3]===name)
+        return <span key={'ended:'+name} className={'flow-chip '+(failed?'flow-error':'flow-ended')}>{failed?'!':'✓'} {label(name)} · {failed?'미해결 오류':'종료'}</span>
+      })}
+      {pc.online && ended.length>0 && pc.running.length>0 && <span className="flow-arrow" aria-hidden="true">→</span>}
+      {pc.online && pc.running.map(name=><span key={name} className="flow-chip flow-running"><span className="running-dot"/>{label(name)}</span>)}
+      {(!pc.online || (!pc.running.length && !ended.length)) && <span className="muted small">{pc.online?'처리 중인 루틴 없음':'PC 연결 대기'}</span>}
+    </div>
+    {pc.online && pc.running.length>0 && <p className="muted small">실행 및 대기열에 등록된 루틴</p>}
+  </Panel>
 }
 
 type Entry = {key: string; cmd?: Command; off?: Command; subgroup?: string; items?: Command[]}

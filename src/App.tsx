@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useConnection } from './api'
 import type { Command, Payload, Request, Mutate, Pc } from './types'
-import { CommandGroups, PcTabs, RoutineButton, Sheet } from './components'
+import { CommandGroups, PcTabs, RoutineButton, Sheet, RunningStatus } from './components'
 import { isRunning } from './commands'
 import { Characters, StatusControls, History, Schedule, Diamonds, Images } from './views'
 import './App.css'
@@ -118,6 +118,7 @@ export default function App() {
     <main className={'workspace '+(page==='home'?'home':'secondary')}>
       {page==='home'&&<>
         <div className="control-column">
+          <RunningStatus key={pc.id} pc={pc} state={state}/>
           <Characters pc={pc} state={state} busy={busy} mutate={mutate} openErrors={()=>{setHistoryName('');navigate('history')}}/>
           <StatusControls pc={pc} state={state} busy={busy} mutate={mutate} openInterval={()=>setMenu({kind:'interval',pc:pc.id})}/>
           <div className="group-heading"><h2>명령 실행</h2><span className="muted small">길게 누르기 / 우클릭: 메뉴</span></div>
