@@ -1,0 +1,127 @@
+import { useEffect, useState } from 'react'
+import type { Snapshot, Pc, HistoryRow, DiamondRow, Request, Mutate, ImageItem } from './types'
+import { Panel, Toggle } from './components'
+
+export function Characters({pc, state, busy, mutate, openErrors}: {pc: Pc; state: Snapshot; busy: boolean; mutate: Mutate; openErrors: () => void}) {
+  const all = pc.characters.length > 0 && pc.characters.every(n => pc.selected.includes(n))
+  const change = (names: string[]) => void mutate({action:'select',pc:pc.id,names})
+  return <Panel title="캐릭터 상태" action={<span className="muted small">{pc.selected.length}/{pc.characters.length} 선택</span>}>
+    <div className="character-controls">
+      <label className="check-label"><input type="checkbox" checked={all} disabled={busy || !pc.online || !pc.characters.length} onChange={e => change(e.target.checked ? pc.characters : [])}/>전체 선택</label>
+      <button type="button" className="compact" disabled={busy || !pc.online} onClick={() => void mutate({action:'account',pc:pc.id},'계정 요청')}>계정 갱신</button>
+      <button type="button" className="compact" disabled={busy} onClick={() => {if (confirm(pc.id+' 오류 표시 및 선택 상태를 초기화할까요?')) void mutate({action:'reset',pc:pc.id},'오류 표시 초기화')}}>Reset</button>
+    </div>
+    {!pc.characters.length && <div className="empty">{pc.online ? '캐릭터 정보가 없습니다. 계정 갱신을 눌러 주세요.' : 'PC가 연결되어 있지 않습니다.'}</div>}
+    {pc.characters.map(name => {
+      const errors = state.errors.filter(r => r[1]===pc.id && r[2]===name)
+      const log = pc.logs[name]
+      return <div className="character" key={name}>
+        <label className="check-label character-name"><input type="checkbox" checked={pc.selected.includes(name)} disabled={busy || !pc.online} onChange={e => change(e.target.checked ? [...pc.selected,name] : pc.selected.filter(n=>n!==name))}/><strong>{name}</strong></label>
+        <div className={'character-info' + (errors.length ? ' error-text' : '')}>{errors.length ? <button className="text-button" onClick={openErrors}>{errors[0][5] || '확인 필요'}{errors.length > 1 ? ' +' + (errors.length-1) : ''}</button> : <span>{log?.message || '대기'}</span>}<small>{log?.time?.slice(-5) || '—'}</small></div>
+      </div>
+    })}
+  </Panel>
+}
+
+export function StatusControls({pc,state,busy,mutate,openInterval}: {pc: Pc; state: Snapshot; busy: boolean; mutate: Mutate; openInterval: () => void}) {
+  return <Panel title="서버 제어" action={<span className={'connection-tag ' + (pc.online ? 'online' : '')}>{pc.online ? 'PC 연결' : '미접속'}</span>}>
+    <div className="status-controls">
+      <Toggle label="상태 확인" enabled={!!pc.status} disabled={busy} onClick={() => void mutate({action:'status',pc:pc.id,enabled:!pc.status})}/>
+      <button type="button" className="interval" disabled={busy} onClick={openInterval}>{pc.interval}분 <span>설정</span></button>
+      <Toggle label="알림" enabled={state.alerts} disabled={busy} onClick={() => void mutate({action:'alerts',enabled:!state.alerts})}/>
+    </div>
+    <p className="next-time">다음 확인 <strong>{pc.status?.[0] || '—'}</strong>{pc.status && <span> · {pc.status[1]==='status_check_button' ? 'Status Check' : pc.status[1]}</span>}</p>
+  </Panel>
+}
+type HistoryData = {records: HistoryRow[]; truncated: boolean}
+export function History({state,pc,request,mutate,busy,compact = false}: {state: Snapshot; pc: Pc; request: Request; mutate: Mutate; busy: boolean; compact?: boolean}) {
+  const [day,setDay]=useState(state.today)
+  const [data,setData]=useState<HistoryData|null>(null)
+  const [all,setAll]=useState(false)
+  const [failures,setFailures]=useState(false)
+  const [limit,setLimit]=useState(100)
+  const [refresh,setRefresh]=useState(0)
+  const [error,setError]=useState('')
+  const requestDay = day || state.today
+  useEffect(() => {
+    let active=true
+    void request<HistoryData>({action:'history',day:requestDay}).then(result=>{if(active&&result){setData(result);setError('')}}).catch(e=>{if(active)setError(String(e.message || e))})
+    return ()=>{active=false}
+  },[request,requestDay,state.historyRev,refresh])
+  const rows=(data?.records || []).filter(r=>(all || r[1]===pc.id) && (!failures || state.failureResults.includes(r[4])))
+  const min = new Date(state.today+'T12:00:00Z'); min.setUTCDate(min.getUTCDate()-29)
+  const activeErrors = state.errors.filter(r=>all || r[1]===pc.id)
+  return <Panel title={compact?'상세 실행 이력':'실행 이력'} action={<button className="compact" type="button" onClick={()=>setRefresh(n=>n+1)}>갱신</button>}>
+    <div className="history-tools"><input aria-label="이력 날짜" type="date" value={requestDay} min={min.toISOString().slice(0,10)} max={state.today} onChange={e=>{setData(null);setDay(e.target.value)}}/>
+      <button type="button" className={all?'active':''} onClick={()=>setAll(v=>!v)}>{all?'전체 PC':pc.id}</button>
+      <button type="button" className={failures?'active':''} onClick={()=>setFailures(v=>!v)}>실패만</button>
+    </div>
+    {activeErrors.length>0 && <section className="active-errors"><h3>미해결 오류 {activeErrors.length}건</h3>{activeErrors.map(r=><div key={r[0]} className="error-row"><div><strong>{r[1]} · {r[2]}</strong><p>{r[3]} · {r[5] || state.resultLabels[r[4]]}</p></div><button type="button" disabled={busy} onClick={()=>{if(confirm('오류 표시만 해제할까요? 실행 이력은 유지돼요.'))void mutate({action:'resolve',pc:r[1],id:r[0],stamp:r[6],manual:false},'오류 표시 해제')}}>해제</button></div>)}</section>}
+    {error && <div className="empty error-text">{error}</div>}
+    {!data && !error ? <div className="empty">이력 불러오는 중…</div> : rows.length===0 && !error && <div className="empty">표시할 실행 이력이 없습니다.</div>}
+    {data?.truncated && <p className="muted small">최신 10,000건까지 표시합니다.</p>}
+    <div className={'history-list'+(compact?' compact-history':'')}>{rows.slice(0,compact?25:limit).map(r=>{
+      const bad=state.failureResults.includes(r[4])
+      return <article className="record" key={r[0]}><div className="record-top"><time>{r[6].slice(11,19)}</time><span className={'result '+(bad?'failure':r[4]==='SUCCESS'?'success':r[4]==='MANUAL'?'manual':'')}>{state.resultLabels[r[4]]||r[4]}</span></div><strong>{r[2]} <span className="muted">·</span> {r[3]==='status_check_button'?'Status Check':r[3]}</strong><p>{all?r[1]+' · ':''}{r[5] || '—'}</p>{bad&&<button type="button" className="compact" disabled={busy} onClick={()=>{if(confirm('이 실행 이력을 수동 완료 처리할까요?'))void mutate({action:'resolve',pc:r[1],id:r[0],stamp:r[6],manual:true},'수동 완료')}}>수동 완료</button>}</article>
+    })}</div>
+    {!compact && rows.length>limit && <button type="button" onClick={()=>setLimit(n=>n+100)}>더 보기 ({Math.min(limit,rows.length)}/{rows.length})</button>}
+    {!compact && <button type="button" className="danger-outline" disabled={busy} onClick={()=>{if(confirm('모든 날짜와 PC의 실행 이력을 삭제합니다. 복구할 수 없습니다. 계속할까요?'))void mutate({action:'delete_history',confirmed:true},'이력 삭제')}}>이력 전체 삭제</button>}
+  </Panel>
+}
+
+export function Schedule({state,mutate,busy}: {state: Snapshot; mutate: Mutate; busy: boolean}) {
+  return <Panel title="예약 스케줄" action={<button type="button" className="compact primary" disabled={busy} onClick={()=>{if(confirm('오늘의 예약 시간을 다시 설정할까요?'))void mutate({action:'schedule'},'스케줄 설정')}}>스케줄 설정</button>}>
+    {state.routines.flatMap((group,i)=>group.map(([name,hour],j)=>{
+      const dungeon=Object.keys(state.dungeons.options).find(g=>name.startsWith(g))
+      return <div className="schedule-row" key={name}><div><strong>{dungeon||name}</strong><p className="muted small">{state.times[i]?.[j]?'예약됨':hour+'시 · 미설정'}</p></div>
+        {dungeon&&<select aria-label={dungeon+' 레벨'} value={state.dungeons.selected[dungeon]||''} disabled={busy} onChange={e=>void mutate({action:'dungeon',group:dungeon,name:e.target.value},'던전 예약 저장')}>
+          {!Object.hasOwn(state.dungeons.options[dungeon]||{},state.dungeons.selected[dungeon])&&<option value={state.dungeons.selected[dungeon]}>미등록</option>}
+          {Object.entries(state.dungeons.options[dungeon]||{}).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+        </select>}
+        <time>{state.times[i]?.[j]||'—'}</time></div>
+    }))}
+    <h3 className="section-subtitle">PC별 다음 상태 확인</h3>
+    {state.pcs.map(p=><div className="schedule-row" key={p.id}><strong>{p.id}</strong><span className="muted">{p.interval}분</span><span className={p.status?'success-text':'muted'}>{p.status?.[0]||'OFF'}</span></div>)}
+  </Panel>
+}
+
+const num = (v: number|null) => v===null?'—':v.toLocaleString('ko-KR')
+const sum = (rows: DiamondRow[]) => rows.some(r=>r[3]!==null)?rows.reduce((a,r)=>a+(r[3]||0),0):null
+export function Diamonds({state,request,mutate,busy}: {state: Snapshot; request: Request; mutate: Mutate; busy: boolean}) {
+  const [rows,setRows]=useState<DiamondRow[]|null>(null)
+  const [mode,setMode]=useState('pc')
+  const [refresh,setRefresh]=useState(0)
+  const [error,setError]=useState('')
+  useEffect(()=>{let active=true;void request<DiamondRow[]>({action:'diamonds'}).then(r=>{if(active&&r){setRows(r);setError('')}}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[request,state.diamondRev,refresh])
+  const data=rows||[]
+  const servers=[...new Set(data.map(r=>r[2]))].sort()
+  const pcs=state.pcs.map(p=>p.id)
+  const groups=mode==='server'?servers.map(s=>[s||'미지정',sum(data.filter(r=>r[2]===s))] as const):pcs.map(p=>[p,sum(data.filter(r=>r[0]===p))] as const)
+  return <Panel title="다이아 현황" action={<button type="button" className="compact" onClick={()=>setRefresh(n=>n+1)}>갱신</button>}>
+    <div className="diamond-total"><span>총 다이아</span><strong>{num(sum(data))}</strong><small>측정 {data.filter(r=>r[3]!==null).length}/{data.length} · 서버 미지정 {data.filter(r=>!r[2]).length}</small></div>
+    <label className="field">조회 기준<select value={mode} onChange={e=>setMode(e.target.value)}><option value="pc">PC별</option><option value="server">서버별</option><option value="matrix">PC × 서버</option><option value="character">캐릭터별</option></select></label>
+    {error&&<p className="error-text">{error}</p>}
+    {!rows&&!error&&<div className="empty">불러오는 중…</div>}
+    {mode==='character'?data.map(r=><div className="diamond-row" key={r[0]+r[1]}><div><strong>{r[1]}</strong><p>{r[0]} · {r[2]||'미지정'} · {r[4]||'미측정'}</p></div><strong>{num(r[3])}</strong><button className="compact" disabled={busy} onClick={()=>{const value=prompt(r[1]+' 게임 서버',r[2]);if(value!==null)void mutate({action:'game_server',pc:r[0],name:r[1],value},'서버 설정 저장')}}>서버 설정</button></div>):
+      mode==='matrix'?<div className="table-scroll"><table><thead><tr><th>PC</th>{servers.map(s=><th key={s}>{s||'미지정'}</th>)}<th>합계</th></tr></thead><tbody>{[...pcs,'합계'].map(p=><tr key={p}><th>{p}</th>{servers.map(s=><td key={s}>{num(sum(data.filter(r=>(p==='합계'||r[0]===p)&&r[2]===s)))}</td>)}<td>{num(sum(data.filter(r=>p==='합계'||r[0]===p)))}</td></tr>)}</tbody></table></div>:
+      groups.map(([label,value])=><div className="diamond-row" key={label}><strong>{label}</strong><strong>{num(value)}</strong></div>)}
+  </Panel>
+}
+
+export function Images({state,pc,request}: {state: Snapshot; pc: Pc; request: Request}) {
+  const [items,setItems]=useState<ImageItem[]>([])
+  const [image,setImage]=useState<{data:string;time:string;name:string;pc:string}|null>(null)
+  const [error,setError]=useState('')
+  const [refresh,setRefresh]=useState(0)
+  useEffect(()=>{let active=true;void request<ImageItem[]>({action:'images',pc:pc.id}).then(r=>{if(active&&r){setItems(r);setError('')}}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[pc.id,request,state.imageRev,refresh])
+  async function load(name:string) {
+    try {const data=await request<{data:string;time:string}>({action:'image',pc:pc.id,name});if(data)setImage({...data,name,pc:pc.id})}
+    catch(e){setError(e instanceof Error?e.message:'이미지 조회 실패')}
+  }
+  return <Panel title="스크린샷" action={<button className="compact" type="button" onClick={()=>setRefresh(n=>n+1)}>갱신</button>}>
+    {error&&<p className="error-text">{error}</p>}
+    {items.length===0&&!error&&<div className="empty">저장된 스크린샷이 없습니다.</div>}
+    <div className="image-list">{items.map(item=><button type="button" key={item.name} onClick={()=>void load(item.name)}><strong>{item.name}</strong><small>{item.time}</small></button>)}</div>
+    {image?.pc===pc.id&&<figure><img src={image.data} alt={image.name+' 스크린샷'}/><figcaption>{image.name} · {image.time}</figcaption></figure>}
+  </Panel>
+}
