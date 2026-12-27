@@ -17,7 +17,10 @@ export function Characters({pc, state, busy, mutate, openErrors}: {pc: Pc; state
       const log = pc.logs[name]
       return <div className="character" key={name}>
         <label className="check-label character-name"><input aria-label={name+' 실행 대상 선택'} type="checkbox" checked={pc.selected.includes(name)} disabled={busy || !pc.online} onChange={e => change(e.target.checked ? [...pc.selected,name] : pc.selected.filter(n=>n!==name))}/><strong>{name}</strong></label>
-        <div className={'character-info' + (errors.length ? ' error-text' : '')}>{errors.length ? <button className="text-button" onClick={openErrors}>{errors[0][5] || '확인 필요'}{errors.length > 1 ? ' +' + (errors.length-1) : ''}</button> : <span>{log?.message || '대기'}</span>}<small>{log?.time?.slice(-5) || '—'}</small></div>
+        <div className="character-info character-status-lines">
+          <div className="character-latest"><span>{log?.message || '대기'}</span><small>{log?.time?.slice(-5) || '—'}</small></div>
+          {errors.length>0 && <button type="button" className="text-button error-text character-unresolved" onClick={openErrors}>⚠ {errors[0][5] || '확인 필요'} (미해결{errors.length>1?' '+errors.length+'건':''})</button>}
+        </div>
       </div>
     })}
   </Panel>
