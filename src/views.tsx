@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Snapshot, Pc, HistoryRow, DiamondRow, Request, Mutate, ImageItem } from './types'
-import { Panel, Toggle } from './components'
+import { Panel, Toggle, Sheet } from './components'
 
 export function Characters({pc, state, busy, mutate, openErrors}: {pc: Pc; state: Snapshot; busy: boolean; mutate: Mutate; openErrors: () => void}) {
   const all = pc.characters.length > 0 && pc.characters.every(n => pc.selected.includes(n))
@@ -109,20 +109,44 @@ export function Diamonds({state,request,mutate,busy}: {state: Snapshot; request:
   </Panel>
 }
 
+type Screenshot = {data:string;time:string}
+function ScreenshotCard({item,pc,request,refresh,expand}: {item: ImageItem; pc: Pc; request: Request; refresh: number; expand: (image: Screenshot & {name:string})=>void}) {
+  const node=useRef<HTMLElement>(null)
+  const [visible,setVisible]=useState(false)
+  const [image,setImage]=useState<Screenshot|null>(null)
+  const [error,setError]=useState('')
+  useEffect(()=>{
+    if(visible)return
+    const target=node.current
+    if(!target)return
+    if(typeof IntersectionObserver==='undefined'){setVisible(true);return}
+    const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){setVisible(true);observer.disconnect()}},{rootMargin:'200px'})
+    observer.observe(target)
+    return ()=>observer.disconnect()
+  },[visible])
+  useEffect(()=>{
+    if(!visible)return
+    let active=true
+    void request<Screenshot>({action:'image',pc:pc.id,name:item.name}).then(r=>{if(active&&r){setImage(r);setError('')}}).catch(e=>{if(active)setError(e instanceof Error?e.message:'이미지 조회 실패')})
+    return ()=>{active=false}
+  },[visible,pc.id,item.name,item.time,request,refresh])
+  return <article ref={node} className="screenshot-card">
+    <header><strong>{item.name}</strong><small>{image?.time||item.time}</small></header>
+    {image?<button type="button" className="screenshot-preview" aria-label={item.name+' 스크린샷 확대'} onClick={()=>expand({...image,name:item.name})}><img src={image.data} alt={item.name+' 스크린샷'}/></button>:<div className="screenshot-placeholder">{error||'이미지 불러오는 중…'}</div>}
+    {image&&error&&<p className="error-text small">{error}</p>}
+  </article>
+}
 export function Images({state,pc,request}: {state: Snapshot; pc: Pc; request: Request}) {
   const [items,setItems]=useState<ImageItem[]>([])
-  const [image,setImage]=useState<{data:string;time:string;name:string;pc:string}|null>(null)
+  const [image,setImage]=useState<(Screenshot & {name:string})|null>(null)
   const [error,setError]=useState('')
+  const [loaded,setLoaded]=useState(false)
   const [refresh,setRefresh]=useState(0)
-  useEffect(()=>{let active=true;void request<ImageItem[]>({action:'images',pc:pc.id}).then(r=>{if(active&&r){setItems(r);setError('')}}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[pc.id,request,state.imageRev,refresh])
-  async function load(name:string) {
-    try {const data=await request<{data:string;time:string}>({action:'image',pc:pc.id,name});if(data)setImage({...data,name,pc:pc.id})}
-    catch(e){setError(e instanceof Error?e.message:'이미지 조회 실패')}
-  }
+  useEffect(()=>{let active=true;void request<ImageItem[]>({action:'images',pc:pc.id}).then(r=>{if(active&&r){setItems(r);setError('');setLoaded(true)}}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[pc.id,request,state.imageRev,refresh])
   return <Panel title="스크린샷" action={<button className="compact" type="button" onClick={()=>setRefresh(n=>n+1)}>갱신</button>}>
     {error&&<p className="error-text">{error}</p>}
-    {items.length===0&&!error&&<div className="empty">저장된 스크린샷이 없습니다.</div>}
-    <div className="image-list">{items.map(item=><button type="button" key={item.name} onClick={()=>void load(item.name)}><strong>{item.name}</strong><small>{item.time}</small></button>)}</div>
-    {image?.pc===pc.id&&<figure><img src={image.data} alt={image.name+' 스크린샷'}/><figcaption>{image.name} · {image.time}</figcaption></figure>}
+    {items.length===0&&!error&&<div className="empty">{loaded?'저장된 스크린샷이 없습니다.':'불러오는 중…'}</div>}
+    <div className="screenshot-gallery">{items.map(item=><ScreenshotCard key={item.name} item={item} pc={pc} request={request} refresh={refresh} expand={setImage}/>)}</div>
+    {image&&<Sheet title={image.name} subtitle={image.time} close={()=>setImage(null)}><figure className="screenshot-expanded"><img src={image.data} alt={image.name+' 스크린샷'}/></figure></Sheet>}
   </Panel>
 }
