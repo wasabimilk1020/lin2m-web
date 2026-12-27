@@ -113,7 +113,7 @@ export default function App() {
     <header className="app-header"><div className="brand"><img src="/icon-192.png" alt=""/><div><h1>Lin2M Manager</h1><p>원격 관리</p></div></div>
       <div className="header-actions"><span className="server-online"><span className="dot online"/>연결됨</span><button type="button" className="compact" onClick={logout}>연결 종료</button></div>
     </header>
-    <PcTabs state={state} pc={pc} choose={id=>{setPcId(id);setHistoryName('');setMenu(null)}}/>
+    <PcTabs state={state} pc={pc} choose={id=>{setPcId(id);setHistoryName('');setMenu(null);if(page==='schedule'||page==='diamonds')navigate('home')}}/>
     {notice&&<div role="status" className={'notice'+(notice.error?' warning':'')}><span>{notice.text}</span><button type="button" aria-label="메시지 닫기" onClick={()=>setNotice(null)}>×</button></div>}
     <main className={'workspace '+(page==='home'?'home':'secondary')}>
       {page==='home'&&<>
