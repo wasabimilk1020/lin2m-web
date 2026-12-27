@@ -9,7 +9,7 @@ export function Characters({pc, state, busy, mutate, openErrors}: {pc: Pc; state
     <div className="character-controls">
       <label className="check-label"><input type="checkbox" checked={all} disabled={busy || !pc.online || !pc.characters.length} onChange={e => change(e.target.checked ? pc.characters : [])}/>전체 선택</label>
       <button type="button" className="compact" disabled={busy || !pc.online} onClick={() => void mutate({action:'account',pc:pc.id},'계정 요청')}>계정 갱신</button>
-      <button type="button" className="compact" disabled={busy} onClick={() => {if (confirm(pc.id+' 오류 표시 및 선택 상태를 초기화할까요?')) void mutate({action:'reset',pc:pc.id},'오류 표시 초기화')}}>Reset</button>
+      <button type="button" className="compact" disabled={busy} onClick={() => void mutate({action:'reset',pc:pc.id},'오류 표시 초기화')}>Reset</button>
     </div>
     {!pc.characters.length && <div className="empty">{pc.online ? '캐릭터 정보가 없습니다. 계정 갱신을 눌러 주세요.' : 'PC가 연결되어 있지 않습니다.'}</div>}
     {pc.characters.map(name => {
