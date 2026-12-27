@@ -32,12 +32,17 @@ export function Characters({pc, state, busy, mutate, openErrors}: {pc: Pc; state
 }
 
 export function StatusControls({pc,state,busy,mutate,openInterval}: {pc: Pc; state: Snapshot; busy: boolean; mutate: Mutate; openInterval: () => void}) {
+  const [statusMenu,setStatusMenu]=useState(false)
   return <Panel title="서버 제어" action={<span className={'connection-tag ' + (pc.online ? 'online' : '')}>{pc.online ? 'PC 연결' : '미접속'}</span>}>
     <div className="status-controls">
-      <Toggle label="상태 확인" enabled={!!pc.status} disabled={busy} onClick={() => void mutate({action:'status',pc:pc.id,enabled:!pc.status})}/>
+      <RoutineButton className={'toggle '+(pc.status?'on':'off')} pressed={!!pc.status} label={<><span>상태 확인</span><strong>{pc.status?'ON':'OFF'}</strong></>} disabled={busy} onRun={()=>void mutate({action:'status',pc:pc.id,enabled:!pc.status})} onMenu={()=>setStatusMenu(true)}/>
       <button type="button" className="interval" disabled={busy} onClick={openInterval}>{pc.interval}분 <span>설정</span></button>
       <Toggle label="알림" enabled={state.alerts} disabled={busy} onClick={() => void mutate({action:'alerts',enabled:!state.alerts})}/>
     </div>
+    {statusMenu&&<Sheet title="상태 확인" subtitle={pc.id} close={()=>setStatusMenu(false)}>
+      <button type="button" className="sheet-action primary" disabled={busy} onClick={async()=>{if(await mutate({action:'status',pc:pc.id,all:true,enabled:true},'전체 PC 상태 확인 ON'))setStatusMenu(false)}}>전체 PC ON</button>
+      <button type="button" className="sheet-action" disabled={busy} onClick={async()=>{if(await mutate({action:'status',pc:pc.id,all:true,enabled:false},'전체 PC 상태 확인 OFF'))setStatusMenu(false)}}>전체 PC OFF</button>
+    </Sheet>}
     <p className="next-time">다음 확인 <strong>{pc.status?.[0] || '—'}</strong>{pc.status && <span> · {pc.status[1]==='status_check_button' ? 'Status Check' : pc.status[1]}</span>}</p>
   </Panel>
 }
