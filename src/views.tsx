@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Snapshot, Pc, HistoryRow, DiamondRow, Request, Mutate, ImageItem } from './types'
-import { Panel, Toggle, Sheet } from './components'
+import { Panel, Toggle, Sheet, RoutineButton } from './components'
 
 export function Characters({pc, state, busy, mutate, openErrors}: {pc: Pc; state: Snapshot; busy: boolean; mutate: Mutate; openErrors: () => void}) {
+  const [accountMenu,setAccountMenu]=useState(false)
   const all = pc.characters.length > 0 && pc.characters.every(n => pc.selected.includes(n))
   const change = (names: string[]) => void mutate({action:'select',pc:pc.id,names})
   return <Panel title="캐릭터 상태" action={<span className="muted small">{pc.selected.length}/{pc.characters.length} 선택</span>}>
     <div className="character-controls">
       <label className="check-label"><input type="checkbox" checked={all} disabled={busy || !pc.online || !pc.characters.length} onChange={e => change(e.target.checked ? pc.characters : [])}/>전체 선택</label>
-      <button type="button" className="compact" disabled={busy || !pc.online} onClick={() => void mutate({action:'account',pc:pc.id},'계정 요청')}>계정 갱신</button>
+      <RoutineButton className="compact" label="계정 갱신" disabled={busy} onRun={()=>{if(pc.online)void mutate({action:'account',pc:pc.id},'계정 요청')}} onMenu={()=>setAccountMenu(true)}/>
       <button type="button" className="compact" disabled={busy} onClick={() => void mutate({action:'reset',pc:pc.id},'오류 표시 초기화')}>Reset</button>
     </div>
+    {accountMenu&&<Sheet title="계정 갱신" subtitle={pc.id} close={()=>setAccountMenu(false)}>
+      <button type="button" className="sheet-action primary" disabled={busy} onClick={async()=>{if(confirm('전체 PC의 계정을 갱신할까요?')){await mutate({action:'account',pc:pc.id,all:true},'전체 PC 계정 요청');setAccountMenu(false)}}}>전체 PC 실행</button>
+      <button type="button" className="sheet-action" disabled={busy||!pc.online} onClick={async()=>{if(await mutate({action:'account',pc:pc.id},'계정 요청'))setAccountMenu(false)}}>현재 PC 실행</button>
+    </Sheet>}
     {!pc.characters.length && <div className="empty">{pc.online ? '캐릭터 정보가 없습니다. 계정 갱신을 눌러 주세요.' : 'PC가 연결되어 있지 않습니다.'}</div>}
     {pc.characters.map(name => {
       const errors = state.errors.filter(r => r[1]===pc.id && r[2]===name)
