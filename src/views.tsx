@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Snapshot, Pc, HistoryRow, DiamondRow, Request, Mutate, ImageItem } from './types'
 import { Panel, Toggle } from './components'
 
-export function Characters({pc, state, busy, mutate, openErrors, historyName, openHistory}: {pc: Pc; state: Snapshot; busy: boolean; mutate: Mutate; openErrors: () => void; historyName: string; openHistory: (name: string) => void}) {
+export function Characters({pc, state, busy, mutate, openErrors}: {pc: Pc; state: Snapshot; busy: boolean; mutate: Mutate; openErrors: () => void}) {
   const all = pc.characters.length > 0 && pc.characters.every(n => pc.selected.includes(n))
   const change = (names: string[]) => void mutate({action:'select',pc:pc.id,names})
   return <Panel title="캐릭터 상태" action={<span className="muted small">{pc.selected.length}/{pc.characters.length} 선택</span>}>
@@ -16,7 +16,7 @@ export function Characters({pc, state, busy, mutate, openErrors, historyName, op
       const errors = state.errors.filter(r => r[1]===pc.id && r[2]===name)
       const log = pc.logs[name]
       return <div className="character" key={name}>
-        <div className="check-label character-name"><input aria-label={name+' 실행 대상 선택'} type="checkbox" checked={pc.selected.includes(name)} disabled={busy || !pc.online} onChange={e => change(e.target.checked ? [...pc.selected,name] : pc.selected.filter(n=>n!==name))}/><button type="button" className="character-history-name" aria-pressed={historyName===name} onClick={()=>openHistory(name)}><strong>{name}</strong></button></div>
+        <label className="check-label character-name"><input aria-label={name+' 실행 대상 선택'} type="checkbox" checked={pc.selected.includes(name)} disabled={busy || !pc.online} onChange={e => change(e.target.checked ? [...pc.selected,name] : pc.selected.filter(n=>n!==name))}/><strong>{name}</strong></label>
         <div className={'character-info' + (errors.length ? ' error-text' : '')}>{errors.length ? <button className="text-button" onClick={openErrors}>{errors[0][5] || '확인 필요'}{errors.length > 1 ? ' +' + (errors.length-1) : ''}</button> : <span>{log?.message || '대기'}</span>}<small>{log?.time?.slice(-5) || '—'}</small></div>
       </div>
     })}

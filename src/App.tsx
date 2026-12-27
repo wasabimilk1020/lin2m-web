@@ -118,7 +118,7 @@ export default function App() {
     <main className={'workspace '+(page==='home'?'home':'secondary')}>
       {page==='home'&&<>
         <div className="control-column">
-          <Characters pc={pc} state={state} busy={busy} mutate={mutate} openErrors={()=>{setHistoryName('');navigate('history')}} historyName={historyName} openHistory={name=>{setHistoryName(name);if(!window.matchMedia('(min-width:950px)').matches)navigate('history')}}/>
+          <Characters pc={pc} state={state} busy={busy} mutate={mutate} openErrors={()=>{setHistoryName('');navigate('history')}}/>
           <StatusControls pc={pc} state={state} busy={busy} mutate={mutate} openInterval={()=>setMenu({kind:'interval',pc:pc.id})}/>
           <div className="group-heading"><h2>명령 실행</h2><span className="muted small">길게 누르기 / 우클릭: 메뉴</span></div>
           <CommandGroups key={pc.id} pc={pc} disabled={busy} run={cmd=>void run(pc,cmd)}
