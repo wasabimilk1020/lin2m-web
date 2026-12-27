@@ -14,16 +14,35 @@ export function useConnection(token: string) {
       reconnection: true, reconnectionDelay: 1000, reconnectionDelayMax: 5000,
     })
     ref.current = socket
+    let pending = false
+    let version = 0
+    const refreshSnapshot = () => {
+      if (!socket.connected || pending) return
+      pending = true
+      const requestedVersion = version
+      socket.timeout(10000).emit('request', {action: 'snapshot'}, (err: Error | null, ack: Ack<Snapshot>) => {
+        pending = false
+        if (!socket.connected || requestedVersion !== version) return
+        if (!err && ack?.ok) {
+          setState(ack.data)
+          setError('')
+        } else setError('서버 상태를 불러오지 못했어. 다시 연결해 주세요.')
+      })
+    }
+    const refreshOnReturn = () => {
+      if (document.visibilityState !== 'visible') return
+      if (socket.connected) refreshSnapshot()
+      else socket.connect()
+    }
     socket.on('connect', () => {
       setConnected(true)
       setError('')
-      socket.timeout(10000).emit('request', {action: 'snapshot'}, (err: Error | null, ack: Ack<Snapshot>) => {
-        if (!err && ack?.ok && socket.connected) setState(ack.data)
-        else if (socket.connected) setError('서버 상태를 불러오지 못했어. 다시 연결해 주세요.')
-      })
+      refreshSnapshot()
     })
-    socket.on('state', (next: Snapshot) => { if (socket.connected) setState(next) })
-    socket.on('disconnect', () => { setConnected(false); setState(null) })
+    document.addEventListener('visibilitychange', refreshOnReturn)
+    window.addEventListener('focus', refreshOnReturn)
+    socket.on('state', (next: Snapshot) => { if (socket.connected) { version++; setState(next) } })
+    socket.on('disconnect', () => { version++; pending = false; setConnected(false); setState(null) })
     socket.on('connect_error', (err: Error) => {
       setConnected(false)
       setState(null)
@@ -31,6 +50,8 @@ export function useConnection(token: string) {
     })
     socket.connect()
     return () => {
+      document.removeEventListener('visibilitychange', refreshOnReturn)
+      window.removeEventListener('focus', refreshOnReturn)
       socket.removeAllListeners()
       socket.disconnect()
       if (ref.current === socket) ref.current = null
