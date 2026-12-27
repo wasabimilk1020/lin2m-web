@@ -118,11 +118,11 @@ export default function App() {
     <main className={'workspace '+(page==='home'?'home':'secondary')}>
       {page==='home'&&<>
         <div className="control-column">
-          <RunningStatus key={pc.id} pc={pc} state={state}/>
+          <RunningStatus key={'running:'+pc.id} pc={pc} state={state}/>
           <Characters pc={pc} state={state} busy={busy} mutate={mutate} openErrors={()=>{setHistoryName('');navigate('history')}}/>
           <StatusControls pc={pc} state={state} busy={busy} mutate={mutate} openInterval={()=>setMenu({kind:'interval',pc:pc.id})}/>
           <div className="group-heading"><h2>명령 실행</h2><span className="muted small">길게 누르기 / 우클릭: 메뉴</span></div>
-          <CommandGroups key={pc.id} pc={pc} disabled={busy} run={cmd=>void run(pc,cmd)}
+          <CommandGroups key={'commands:'+pc.id} pc={pc} disabled={busy} run={cmd=>void run(pc,cmd)}
             menu={cmd=>setMenu({kind:'command',pc:pc.id,cmd})} subgroup={(name,items)=>setMenu({kind:'subgroup',pc:pc.id,name,items})}/>
         </div>
         <aside className="desktop-history"><History key={pc.id+':'+historyName} state={state} pc={pc} request={request} mutate={mutate} busy={busy} historyName={historyName} setHistoryName={setHistoryName} compact/></aside>
