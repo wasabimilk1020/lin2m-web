@@ -120,12 +120,14 @@ export default function App() {
         <div className="control-column">
           <RunningStatus key={'running:'+pc.id} pc={pc} state={state} ended={connection.endedByPc[pc.id] ?? []}/>
           <Characters key={'characters:'+pc.id} pc={pc} state={state} busy={busy} mutate={mutate} openErrors={()=>{setHistoryName('');navigate('history')}}/>
+          <aside className="desktop-history"><History key={pc.id+':'+historyName} state={state} pc={pc} request={request} mutate={mutate} busy={busy} historyName={historyName} setHistoryName={setHistoryName} compact/></aside>
           <StatusControls key={'status:'+pc.id} pc={pc} state={state} busy={busy} mutate={mutate} openInterval={()=>setMenu({kind:'interval',pc:pc.id})}/>
-          <div className="group-heading"><h2>명령 실행</h2><span className="muted small">길게 누르기 / 우클릭: 메뉴</span></div>
-          <CommandGroups key={'commands:'+pc.id} pc={pc} disabled={busy} run={cmd=>void run(pc,cmd)}
-            menu={cmd=>setMenu({kind:'command',pc:pc.id,cmd})} subgroup={(name,items)=>setMenu({kind:'subgroup',pc:pc.id,name,items})}/>
+          <div className="command-area">
+            <div className="group-heading"><h2>명령 실행</h2><span className="muted small">길게 누르기 / 우클릭: 메뉴</span></div>
+            <CommandGroups key={'commands:'+pc.id} pc={pc} disabled={busy} run={cmd=>void run(pc,cmd)}
+              menu={cmd=>setMenu({kind:'command',pc:pc.id,cmd})} subgroup={(name,items)=>setMenu({kind:'subgroup',pc:pc.id,name,items})}/>
+          </div>
         </div>
-        <aside className="desktop-history"><History key={pc.id+':'+historyName} state={state} pc={pc} request={request} mutate={mutate} busy={busy} historyName={historyName} setHistoryName={setHistoryName} compact/></aside>
       </>}
       {page==='history'&&<History key={pc.id+':'+historyName} state={state} pc={pc} request={request} mutate={mutate} busy={busy} historyName={historyName} setHistoryName={setHistoryName}/>}
       {page==='schedule'&&<Schedule state={state} mutate={mutate} busy={busy}/>}

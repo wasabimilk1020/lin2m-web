@@ -6,7 +6,7 @@ export function Characters({pc, state, busy, mutate, openErrors}: {pc: Pc; state
   const [accountMenu,setAccountMenu]=useState(false)
   const all = pc.characters.length > 0 && pc.characters.every(n => pc.selected.includes(n))
   const change = (names: string[]) => void mutate({action:'select',pc:pc.id,names})
-  return <Panel title="캐릭터 상태" action={<span className="muted small">{pc.selected.length}/{pc.characters.length} 선택</span>}>
+  return <Panel title="캐릭터 상태" className="characters-panel" action={<span className="muted small">{pc.selected.length}/{pc.characters.length} 선택</span>}>
     <div className="character-controls">
       <label className="check-label"><input type="checkbox" checked={all} disabled={busy || !pc.online || !pc.characters.length} onChange={e => change(e.target.checked ? pc.characters : [])}/>전체 선택</label>
       <RoutineButton className="compact" label="계정 갱신" disabled={busy} onRun={()=>{if(pc.online)void mutate({action:'account',pc:pc.id},'계정 요청')}} onMenu={()=>setAccountMenu(true)}/>
@@ -16,6 +16,8 @@ export function Characters({pc, state, busy, mutate, openErrors}: {pc: Pc; state
       <button type="button" className="sheet-action primary" disabled={busy} onClick={async()=>{if(confirm('전체 PC의 계정을 갱신할까요?')){await mutate({action:'account',pc:pc.id,all:true},'전체 PC 계정 요청');setAccountMenu(false)}}}>전체 PC 실행</button>
       <button type="button" className="sheet-action" disabled={busy||!pc.online} onClick={async()=>{if(await mutate({action:'account',pc:pc.id},'계정 요청'))setAccountMenu(false)}}>현재 PC 실행</button>
     </Sheet>}
+    <div className="character-list">
+    <div className="character-table-head" aria-hidden="true"><span>캐릭터</span><span>최근 시각</span><span>현재 상태</span><span>미해결 오류</span></div>
     {!pc.characters.length && <div className="empty">{pc.online ? '캐릭터 정보가 없습니다. 계정 갱신을 눌러 주세요.' : 'PC가 연결되어 있지 않습니다.'}</div>}
     {pc.characters.map(name => {
       const errors = state.errors.filter(r => r[1]===pc.id && r[2]===name)
@@ -28,12 +30,13 @@ export function Characters({pc, state, busy, mutate, openErrors}: {pc: Pc; state
         </div>
       </div>
     })}
+    </div>
   </Panel>
 }
 
 export function StatusControls({pc,state,busy,mutate,openInterval}: {pc: Pc; state: Snapshot; busy: boolean; mutate: Mutate; openInterval: () => void}) {
   const [statusMenu,setStatusMenu]=useState(false)
-  return <Panel title="서버 제어" action={<span className={'connection-tag ' + (pc.online ? 'online' : '')}>{pc.online ? 'PC 연결' : '미접속'}</span>}>
+  return <Panel title="서버 제어" className="server-controls" action={<span className={'connection-tag ' + (pc.online ? 'online' : '')}>{pc.online ? 'PC 연결' : '미접속'}</span>}>
     <div className="status-controls">
       <RoutineButton className={'toggle '+(pc.status?'on':'off')} pressed={!!pc.status} label={<><span>상태 확인</span><strong>{pc.status?'ON':'OFF'}</strong></>} disabled={busy} onRun={()=>void mutate({action:'status',pc:pc.id,enabled:!pc.status})} onMenu={()=>setStatusMenu(true)}/>
       <button type="button" className="interval" disabled={busy} onClick={openInterval}>{pc.interval}분 <span>설정</span></button>
@@ -64,21 +67,27 @@ export function History({state,pc,request,mutate,busy,compact = false, historyNa
   const rows=(data?.records || []).filter(r=>(all || r[1]===pc.id) && (!historyName || r[2]===historyName) && (!failures || state.failureResults.includes(r[4])))
   const min = new Date(state.today+'T12:00:00Z'); min.setUTCDate(min.getUTCDate()-29)
   const activeErrors = state.errors.filter(r=>(all || r[1]===pc.id) && (!historyName || r[2]===historyName))
-  return <Panel title={compact?'상세 실행 이력':'실행 이력'} action={<button className="compact" type="button" onClick={()=>setRefresh(n=>n+1)}>갱신</button>}>
+  return <Panel className="history-panel" title={compact?'상세 실행 이력':'실행 이력'} action={<button className="compact" type="button" onClick={()=>setRefresh(n=>n+1)}>갱신</button>}>
+    <div className="history-filters">
     <div className="history-tools"><input aria-label="이력 날짜" type="date" value={requestDay} min={min.toISOString().slice(0,10)} max={state.today} onChange={e=>{setData(null);setDay(e.target.value)}}/>
       <button type="button" className={all?'active':''} onClick={()=>{setHistoryName('');setAll(v=>!v)}}>{all?'전체 PC':pc.id}</button>
       <button type="button" className={failures?'active':''} onClick={()=>setFailures(v=>!v)}>실패만</button>
     </div>
     <label className="field">캐릭터별 실행 이력<select value={historyName} onChange={e=>{setAll(false);setLimit(100);setHistoryName(e.target.value)}}><option value="">전체 캐릭터</option>{pc.characters.map(name=><option key={name} value={name}>{name}</option>)}</select></label>
+    </div>
+    <div className="history-content">
     {activeErrors.length>0 && <section className="active-errors"><h3>미해결 오류 {activeErrors.length}건</h3>{activeErrors.map(r=><div key={r[0]} className="error-row"><div><strong>{r[1]} · {r[2]}</strong><p>{r[3]} · {r[5] || state.resultLabels[r[4]]}</p></div><button type="button" disabled={busy} onClick={()=>{if(confirm('오류 표시만 해제할까요? 실행 이력은 유지돼요.'))void mutate({action:'resolve',pc:r[1],id:r[0],stamp:r[6],manual:false},'오류 표시 해제')}}>해제</button></div>)}</section>}
     {error && <div className="empty error-text">{error}</div>}
     {!data && !error ? <div className="empty">이력 불러오는 중…</div> : rows.length===0 && !error && <div className="empty">표시할 실행 이력이 없습니다.</div>}
     {data?.truncated && <p className="muted small">최신 10,000건까지 표시합니다.</p>}
-    <div className={'history-list'+(compact?' compact-history':'')}>{rows.slice(0,compact?25:limit).map(r=>{
+    <div className={'history-list'+(compact?' compact-history':'')}>
+      {rows.length>0 && <div className="record-head" aria-hidden="true"><span>시간</span><span>캐릭터</span><span>루틴</span><span>결과</span><span>메시지</span><span>처리</span></div>}
+      {rows.slice(0,compact?25:limit).map(r=>{
       const bad=state.failureResults.includes(r[4])
-      return <article className="record" key={r[0]}><div className="record-top"><time>{r[6].slice(11,19)}</time><span className={'result '+(bad?'failure':r[4]==='SUCCESS'?'success':r[4]==='MANUAL'?'manual':'')}>{state.resultLabels[r[4]]||r[4]}</span></div><strong>{r[2]} <span className="muted">·</span> {r[3]==='status_check_button'?'Status Check':r[3]}</strong><p>{all?r[1]+' · ':''}{r[5] || '—'}</p>{bad&&<button type="button" className="compact" disabled={busy} onClick={()=>{if(confirm('이 실행 이력을 수동 완료 처리할까요?'))void mutate({action:'resolve',pc:r[1],id:r[0],stamp:r[6],manual:true},'수동 완료')}}>수동 완료</button>}</article>
+      return <article className="record" key={r[0]}><div className="record-top"><time>{r[6].slice(11,19)}</time><span className={'result '+(bad?'failure':r[4]==='SUCCESS'?'success':r[4]==='MANUAL'?'manual':'')}>{state.resultLabels[r[4]]||r[4]}</span></div><strong className="record-title"><span className="record-character">{r[2]}</span> <span className="muted record-separator">·</span> <span className="record-routine">{r[3]==='status_check_button'?'Status Check':r[3]}</span></strong><p>{all?r[1]+' · ':''}{r[5] || '—'}</p>{bad&&<button type="button" className="compact" disabled={busy} onClick={()=>{if(confirm('이 실행 이력을 수동 완료 처리할까요?'))void mutate({action:'resolve',pc:r[1],id:r[0],stamp:r[6],manual:true},'수동 완료')}}>수동 완료</button>}</article>
     })}</div>
     {!compact && rows.length>limit && <button type="button" onClick={()=>setLimit(n=>n+100)}>더 보기 ({Math.min(limit,rows.length)}/{rows.length})</button>}
+    </div>
     {!compact && <button type="button" className="danger-outline" disabled={busy} onClick={()=>{if(confirm('모든 날짜와 PC의 실행 이력을 삭제합니다. 복구할 수 없습니다. 계속할까요?'))void mutate({action:'delete_history',confirmed:true},'이력 삭제')}}>이력 전체 삭제</button>}
   </Panel>
 }

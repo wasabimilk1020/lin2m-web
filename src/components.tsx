@@ -136,7 +136,7 @@ export function CommandGroups({pc, disabled, run, menu, subgroup}: {
   pc: Pc; disabled: boolean; run: (cmd: Command) => void; menu: (cmd: Command) => void; subgroup: (name: string, items: Command[]) => void
 }) {
   return <>{[...pc.groups].sort((a,b) => ['묶음','루틴','던전','세팅'].indexOf(a.name) - ['묶음','루틴','던전','세팅'].indexOf(b.name)).filter(g => g.buttons.length).map(group =>
-    <Panel title={group.name} key={group.name} className="commands">
+    <Panel title={group.name} key={group.name} className={'commands command-group-'+group.name}>
       <div className="command-grid">{entries(group).map(entry => entry.subgroup ?
         <button type="button" className="routine-button subgroup" key={entry.key} disabled={disabled}
           onClick={() => subgroup(entry.subgroup!, entry.items!)}>{entry.subgroup}<span aria-hidden="true">⌄</span>{entry.items?.some(c => isRunning(pc,c)) && <span className="running-dot"/>}</button> :
