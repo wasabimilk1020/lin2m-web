@@ -158,10 +158,20 @@ export function Diamonds({state,request,mutate,busy}: {state: Snapshot; request:
 }
 
 type Screenshot = {data:string;time:string}
-function ScreenshotCard({item,pc,request,refresh,expand}: {item: ImageItem; pc: Pc; request: Request; refresh: number; expand: (image: Screenshot & {name:string})=>void}) {
+type CachedScreenshot = {image: Screenshot; revision: number; refresh: number; time: string}
+type ImageCache = {items: ImageItem[]; loaded: boolean; refresh: number; images: Map<string,CachedScreenshot>}
+const screenshotCaches = new WeakMap<Request,Map<string,ImageCache>>()
+function screenshotCache(request: Request, pc: string): ImageCache {
+  let pcs=screenshotCaches.get(request)
+  if(!pcs){pcs=new Map();screenshotCaches.set(request,pcs)}
+  let cache=pcs.get(pc)
+  if(!cache){cache={items:[],loaded:false,refresh:0,images:new Map()};pcs.set(pc,cache)}
+  return cache
+}
+function ScreenshotCard({item,pc,request,refresh,revision,cache,expand}: {item: ImageItem; pc: Pc; request: Request; refresh: number; revision: number; cache: ImageCache; expand: (image: Screenshot & {name:string})=>void}) {
   const node=useRef<HTMLElement>(null)
-  const [visible,setVisible]=useState(()=>typeof IntersectionObserver==='undefined')
-  const [image,setImage]=useState<Screenshot|null>(null)
+  const [visible,setVisible]=useState(()=>typeof IntersectionObserver==='undefined'||cache.images.has(item.name))
+  const [image,setImage]=useState<Screenshot|null>(()=>cache.images.get(item.name)?.image??null)
   const [error,setError]=useState('')
   useEffect(()=>{
     if(visible)return
@@ -173,10 +183,12 @@ function ScreenshotCard({item,pc,request,refresh,expand}: {item: ImageItem; pc: 
   },[visible])
   useEffect(()=>{
     if(!visible)return
+    const saved=cache.images.get(item.name)
+    if(saved&&saved.time===item.time&&saved.revision===revision&&saved.refresh===refresh){setImage(saved.image);setError('');return}
     let active=true
-    void request<Screenshot>({action:'image',pc:pc.id,name:item.name}).then(r=>{if(active&&r){setImage(r);setError('')}}).catch(e=>{if(active)setError(e instanceof Error?e.message:'이미지 조회 실패')})
+    void request<Screenshot>({action:'image',pc:pc.id,name:item.name}).then(r=>{if(active&&r){cache.images.set(item.name,{image:r,time:item.time,revision,refresh});setImage(r);setError('')}}).catch(e=>{if(active)setError(e instanceof Error?e.message:'이미지 조회 실패')})
     return ()=>{active=false}
-  },[visible,pc.id,item.name,item.time,request,refresh])
+  },[visible,pc.id,item.name,item.time,request,refresh,revision,cache])
   return <article ref={node} className="screenshot-card">
     <header><strong title={item.name}>{item.name}</strong><small title={image?.time||item.time}><span className="image-time-full">{image?.time||item.time}</span><span className="image-time-short">{(image?.time||item.time).slice(5,16)}</span></small></header>
     {image?<button type="button" className="screenshot-preview" aria-label={item.name+' 스크린샷 확대'} onClick={()=>expand({...image,name:item.name})}><img src={image.data} alt={item.name+' 스크린샷'}/></button>:<div className="screenshot-placeholder">{error||'이미지 불러오는 중…'}</div>}
@@ -184,16 +196,17 @@ function ScreenshotCard({item,pc,request,refresh,expand}: {item: ImageItem; pc: 
   </article>
 }
 export function Images({state,pc,request}: {state: Snapshot; pc: Pc; request: Request}) {
-  const [items,setItems]=useState<ImageItem[]>([])
+  const cache=screenshotCache(request,pc.id)
+  const [items,setItems]=useState<ImageItem[]>(()=>cache.items)
   const [image,setImage]=useState<(Screenshot & {name:string})|null>(null)
   const [error,setError]=useState('')
-  const [loaded,setLoaded]=useState(false)
-  const [refresh,setRefresh]=useState(0)
-  useEffect(()=>{let active=true;void request<ImageItem[]>({action:'images',pc:pc.id}).then(r=>{if(active&&r){setItems(r);setError('');setLoaded(true)}}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[pc.id,request,state.imageRev,refresh])
-  return <Panel title="스크린샷" action={<button className="compact" type="button" onClick={()=>setRefresh(n=>n+1)}>갱신</button>}>
+  const [loaded,setLoaded]=useState(()=>cache.loaded)
+  const [refresh,setRefresh]=useState(()=>cache.refresh)
+  useEffect(()=>{let active=true;void request<ImageItem[]>({action:'images',pc:pc.id}).then(r=>{if(active&&r){cache.items=r;cache.loaded=true;const names=new Set(r.map(item=>item.name));for(const name of cache.images.keys())if(!names.has(name))cache.images.delete(name);setItems(r);setError('');setLoaded(true)}}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[pc.id,request,state.imageRev,refresh,cache])
+  return <Panel title="스크린샷" action={<button className="compact" type="button" onClick={()=>{cache.refresh++;setRefresh(cache.refresh)}}>갱신</button>}>
     {error&&<p className="error-text">{error}</p>}
     {items.length===0&&!error&&<div className="empty">{loaded?'저장된 스크린샷이 없습니다.':'불러오는 중…'}</div>}
-    <div className="screenshot-gallery">{items.map(item=><ScreenshotCard key={item.name} item={item} pc={pc} request={request} refresh={refresh} expand={setImage}/>)}</div>
+    <div className="screenshot-gallery">{items.map(item=><ScreenshotCard key={item.name} item={item} pc={pc} request={request} refresh={refresh} revision={state.imageRev} cache={cache} expand={setImage}/>)}</div>
     {image&&<Sheet title={image.name} subtitle={image.time} close={()=>setImage(null)}><figure className="screenshot-expanded"><img src={image.data} alt={image.name+' 스크린샷'}/></figure></Sheet>}
   </Panel>
 }
