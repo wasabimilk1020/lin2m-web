@@ -383,3 +383,6 @@
   .json-save-actions {justify-content:flex-end}
   .json-save-actions button {flex:0 1 180px}
 }
+
+.bottom-nav button.schedule-configured {color:var(--green)}
+.bottom-nav button.schedule-unconfigured {color:var(--red)}

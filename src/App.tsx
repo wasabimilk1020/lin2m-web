@@ -6,6 +6,7 @@ import { CommandGroups, PcTabs, RoutineButton, Sheet, RunningStatus } from './co
 import { isRunning } from './commands'
 import { Characters, StatusControls, History, Schedule, Diamonds, Images } from './views'
 import { useDesktop } from './layout'
+import { hasSchedule } from './schedule'
 import { ReportView } from './ReportViews'
 import JsonEditor from './JsonEditor'
 import './App.css'
@@ -115,6 +116,7 @@ export default function App() {
   if(!state)return <main className="login-shell"><section className="login-card"><div className="brand"><img src="/icon-192.png" alt=""/><div><h1>Lin2M Manager</h1><p>서버 연결</p></div></div><div className="connection-wait"><span className="dot offline"/>{connection.error||'서버 상태를 불러오는 중…'}</div>{serverErrorPanel}<button className="primary" onClick={connection.reconnect}>다시 연결</button><button onClick={logout}>접속 키 다시 입력</button><p className="small muted">연결되지 않은 동안에는 명령을 실행하지 않습니다.</p></section></main>
   const pc=state.pcs.find(p=>p.id===pcId)||state.pcs[0]
   if(!pc)return <main className="login-shell"><section className="login-card">등록된 PC가 없습니다.<button onClick={logout}>연결 종료</button></section></main>
+  const scheduleClass=hasSchedule(state.times)?'schedule-configured':'schedule-unconfigured'
   const menuPc=menu&&state.pcs.find(p=>p.id===menu.pc)
   const navigate=(next:Page)=>{setPage(next);setMenu(null);window.scrollTo({top:0})}
   const resetFilters=()=>{setHistoryName('');setHistoryRoutine('')}
@@ -149,7 +151,7 @@ export default function App() {
       <JsonEditor active={currentPage==='json'} pcId={pc.id} request={request}/>
       {(currentPage==='results'||currentPage==='overview')&&<ReportView state={state} pc={pc} request={request} day={day} setDay={setDay} overview={currentPage==='overview'} openHistory={openHistory}/>}
     </main>
-    <nav className="bottom-nav" aria-label="화면 이동">{pages.filter(p=>!desktop||p.id!=='images').map(p=><button type="button" key={p.id} aria-current={currentPage===p.id?'page':undefined} onClick={()=>navigate(p.id)} className={currentPage===p.id?'active':''}><span aria-hidden="true">{p.mark}</span>{p.label}</button>)}</nav>
+    <nav className="bottom-nav" aria-label="화면 이동">{pages.filter(p=>!desktop||p.id!=='images').map(p=><button type="button" key={p.id} aria-current={currentPage===p.id?'page':undefined} onClick={()=>navigate(p.id)} className={`${currentPage===p.id?'active ':''}${p.id==='schedule'?scheduleClass:''}`}><span aria-hidden="true">{p.mark}</span>{p.label}</button>)}</nav>
     {menu&&menuPc&&menu.kind==='command'&&<CommandMenu key={menuPc.id+menu.cmd.name} pc={menuPc} cmd={menu.cmd} busy={busy} run={run} mutate={mutate} close={()=>setMenu(null)}/>}
     {menu&&menuPc&&menu.kind==='interval'&&<IntervalMenu key={menuPc.id} pc={menuPc} busy={busy} mutate={mutate} close={()=>setMenu(null)}/>}
     {menu&&menuPc&&menu.kind==='subgroup'&&<Sheet title={menu.name} subtitle={menuPc.id} close={()=>setMenu(null)}>
