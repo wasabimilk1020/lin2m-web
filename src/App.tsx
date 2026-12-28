@@ -84,7 +84,7 @@ export default function App() {
   const pending=useRef(false)
   const rawRequest=connection.request
   const request: Request=useCallback(async <T,>(payload:Payload)=>rawRequest<T>(payload),[rawRequest])
-  const mutate: Mutate=useCallback(async(payload,message)=>{
+  const mutate: Mutate=useCallback(async(payload)=>{
     if(pending.current)return false
     pending.current=true;setBusy(true)
     try {
@@ -93,10 +93,9 @@ export default function App() {
         const entries=Object.entries(result)
         const summary=entries.map(([pc,v])=>pc+' '+(v===true?'요청 완료':v===false?'실패':String(v))).join(' · ')
         const failed=entries.some(([,v])=>v===false||typeof v==='string'&&!['전송 완료','저장 완료'].includes(v))
-        setNotice({text:summary,error:failed})
+        if(failed)setNotice({text:summary,error:true})
         return !failed
       }
-      setNotice({text:message||'설정 완료',error:false})
       return true
     } catch(e) {setNotice({text:e instanceof Error?e.message:'요청 실패',error:true});return false}
     finally {pending.current=false;setBusy(false)}
