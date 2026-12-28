@@ -251,3 +251,79 @@
   .command-grid .toggle-command > .routine-button, .command-grid .toggle-choices button { min-height: 23px; }
   .command-grid { gap: 2px; }
 }
+
+/* Reports preserve the table layout on phones with horizontal scrolling. */
+.bottom-nav {grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding-inline:4px}
+.bottom-nav button {min-width:0;padding-inline:2px;font-size:11px}
+.report-panel {display:flex;flex-direction:column;gap:8px;min-width:0}
+.report-controls {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.report-controls input {width:145px}
+.report-controls button {padding-inline:10px}
+.report-scroll {overflow:auto;min-height:0;max-width:100%;border:1px solid var(--border);border-radius:6px}
+.report-table {border-collapse:separate;border-spacing:0;min-width:100%;width:max-content;font-size:13px}
+.report-table :is(th,td) {padding:0;border-bottom:1px solid var(--border);border-right:1px solid var(--border);text-align:center;white-space:nowrap;min-width:72px}
+.report-table th {padding:8px;background:#203744}
+.report-table thead th {position:sticky;top:0;z-index:2}
+.report-table th:first-child {position:sticky;left:0;text-align:left;z-index:1}
+.report-table thead th:first-child {z-index:3}
+.report-cell button {display:block;width:100%;min-height:40px;border:none;border-radius:0;background:transparent;padding:6px;font-size:12px;white-space:nowrap;color:inherit}
+.report-cell.success {color:var(--green);background:#173d37}
+.report-cell.failure {color:var(--red);background:#422a32}
+.report-cell.manual {color:#91bcff;background:#243650}
+.report-cell.partial {color:#f4d58c;background:#443c28}
+.report-cell.empty {color:var(--muted);padding:0}
+.report-legend {line-height:1.5}
+.missing-characters {margin:6px 0}
+.server-error-notice {display:flex;align-items:flex-start;justify-content:space-between;gap:10px;background:#422a32;color:var(--red);border:1px solid #92515a;border-radius:7px;padding:8px;max-height:160px;overflow:auto;margin-bottom:8px;font-size:12px}
+.server-error-notice p {margin-top:3px;overflow-wrap:anywhere}
+.server-error-notice time {color:var(--muted)}
+@media (min-width:820px) and (pointer:fine) {
+  .app-shell {grid-template-rows:auto auto auto minmax(0,1fr)}
+  .workspace {grid-row:4}
+  .bottom-nav {display:flex;gap:3px;padding:2px}
+  .bottom-nav button {padding:3px 6px;font-size:12px}
+  .server-error-notice {grid-column:1 / -1;grid-row:3;margin:0;max-height:78px;padding:4px 8px}
+  .desktop-history {min-height:106px;max-height:190px;flex:1 1 130px}
+  .history-tools input {width:116px}
+  .desktop-images {min-width:0;flex:none}
+  .desktop-images .screenshot-gallery {grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(104px,1fr);gap:5px;overflow-x:auto;padding-bottom:2px}
+  .desktop-images .screenshot-card header {padding:3px 5px;gap:2px;font-size:11px}
+  .desktop-images .screenshot-card header small {font-size:10px}
+  .desktop-images .screenshot-preview img {height:74px;object-fit:contain}
+  .desktop-images .screenshot-placeholder {height:74px;aspect-ratio:auto}
+  .desktop-images .empty {padding:4px}
+  .report-panel {height:100%}
+  .report-scroll {flex:1}
+  .report-controls input,.report-controls button {min-height:28px;padding:3px 7px;font-size:12px}
+  .report-table th {padding:5px}
+  .report-cell button {min-height:28px;padding:3px 6px}
+}
+.image-time-short {display:none}
+@media (min-width:820px) and (pointer:fine) {
+  .character-table-head,.character {min-height:23px;padding-block:1px}
+  .desktop-images .panel-heading {margin-bottom:2px}
+  .desktop-images .panel-heading .compact {min-height:22px;padding-block:1px}
+  .desktop-images .screenshot-card header {flex-wrap:nowrap;padding:2px 4px;white-space:nowrap}
+  .desktop-images .screenshot-card header strong {min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .desktop-images .screenshot-card header small {flex:none}
+  .desktop-images .image-time-full {display:none}
+  .desktop-images .image-time-short {display:inline}
+  .desktop-images .screenshot-preview img,.desktop-images .screenshot-placeholder {height:66px}
+  .desktop-history {min-height:124px}
+}
+@media (min-width:820px) and (pointer:fine) {
+  .control-column {gap:4px}
+  .characters-panel {flex:none}
+  .command-area {flex:none}
+}
+@media (min-width:820px) and (max-height:950px) and (pointer:fine) {
+  .running-panel {padding-block:3px}
+  .running-panel .running-flow {min-height:21px}
+  .server-controls {padding-block:3px}
+  .status-controls .toggle,.status-controls .interval {min-height:25px}
+  .command-area .commands {padding-block:3px}
+  .commands .panel-heading {min-height:25px}
+  .command-grid .routine-button {min-height:25px;padding-block:2px}
+  .command-grid .toggle-command > .routine-button,.command-grid .toggle-choices button {min-height:23px}
+  .command-grid {gap:2px}
+}

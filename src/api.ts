@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { io, type Socket } from 'socket.io-client'
-import type { Ack, Payload, Snapshot } from './types'
+import type { Ack, Payload, Snapshot, ServerError } from './types'
+
+function mergeErrors(old: ServerError[], incoming: ServerError[]) {
+  const combined=new Map(old.map(item=>[item.id,item]))
+  for(const item of incoming) combined.set(item.id,item)
+  return [...combined.values()].sort((a,b)=>a.time.localeCompare(b.time)).slice(-10)
+}
 
 export function useConnection(token: string) {
   const ref = useRef<Socket | null>(null)
@@ -8,6 +14,7 @@ export function useConnection(token: string) {
   const [endedByPc, setEndedByPc] = useState<Record<string, string[]>>({})
   const [connected, setConnected] = useState(false)
   const [error, setError] = useState('')
+  const [serverErrors, setServerErrors] = useState<ServerError[]>([])
   useEffect(() => {
     if (!token) return
     const socket = io({
@@ -31,6 +38,7 @@ export function useConnection(token: string) {
       ended = updated
       setEndedByPc(updated)
       setState(next)
+      if(next?.serverErrors) setServerErrors(old=>mergeErrors(old,next.serverErrors!))
     }
     let pending = false
     let version = 0
@@ -59,6 +67,8 @@ export function useConnection(token: string) {
     })
     document.addEventListener('visibilitychange', refreshOnReturn)
     window.addEventListener('focus', refreshOnReturn)
+    const timer=window.setInterval(refreshSnapshot,60000)
+    socket.on('server_error',(item:ServerError)=>setServerErrors(old=>mergeErrors(old,[item])))
     socket.on('state', (next: Snapshot) => { if (socket.connected) { version++; applySnapshot(next) } })
     socket.on('disconnect', () => { version++; pending = false; setConnected(false); applySnapshot(null) })
     socket.on('connect_error', (err: Error) => {
@@ -68,6 +78,7 @@ export function useConnection(token: string) {
     })
     socket.connect()
     return () => {
+      window.clearInterval(timer)
       document.removeEventListener('visibilitychange', refreshOnReturn)
       window.removeEventListener('focus', refreshOnReturn)
       socket.removeAllListeners()
@@ -94,7 +105,8 @@ export function useConnection(token: string) {
     setConnected(false)
     setState(null)
     setEndedByPc({})
+    setServerErrors([])
     setError('')
   }, [])
-  return {endedByPc, state: token && connected ? state : null, connected: !!token && connected, error, request, reconnect, logout}
+  return {endedByPc, serverErrors, state: token && connected ? state : null, connected: !!token && connected, error, request, reconnect, logout}
 }

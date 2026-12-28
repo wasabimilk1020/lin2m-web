@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Snapshot, Pc, HistoryRow, DiamondRow, Request, Mutate, ImageItem } from './types'
 import { Panel, Toggle, Sheet, RoutineButton } from './components'
+import { configuredCommands, historyDay } from './reports'
 
-export function Characters({pc, state, busy, mutate, openErrors}: {pc: Pc; state: Snapshot; busy: boolean; mutate: Mutate; openErrors: () => void}) {
+export function Characters({pc, state, busy, mutate, openErrors, desktop, resetFilters}: {pc: Pc; state: Snapshot; busy: boolean; mutate: Mutate; openErrors: () => void; desktop: boolean; resetFilters: () => void}) {
   const [accountMenu,setAccountMenu]=useState(false)
   const all = pc.characters.length > 0 && pc.characters.every(n => pc.selected.includes(n))
   const change = (names: string[]) => void mutate({action:'select',pc:pc.id,names})
@@ -10,10 +11,10 @@ export function Characters({pc, state, busy, mutate, openErrors}: {pc: Pc; state
     <div className="character-controls">
       <label className="check-label"><input type="checkbox" checked={all} disabled={busy || !pc.online || !pc.characters.length} onChange={e => change(e.target.checked ? pc.characters : [])}/>전체 선택</label>
       <RoutineButton className="compact" label="계정 갱신" disabled={busy} onRun={()=>{if(pc.online)void mutate({action:'account',pc:pc.id},'계정 요청')}} onMenu={()=>setAccountMenu(true)}/>
-      <button type="button" className="compact" disabled={busy} onClick={() => void mutate({action:'reset',pc:pc.id},'오류 표시 초기화')}>Reset</button>
+      <button type="button" className="compact" disabled={busy} onClick={async()=>{if(await mutate({action:'reset',pc:pc.id},'오류 표시 초기화'))resetFilters()}}>Reset</button>
     </div>
     {accountMenu&&<Sheet title="계정 갱신" subtitle={pc.id} close={()=>setAccountMenu(false)}>
-      <button type="button" className="sheet-action primary" disabled={busy} onClick={async()=>{if(confirm('전체 PC의 계정을 갱신할까요?')){await mutate({action:'account',pc:pc.id,all:true},'전체 PC 계정 요청');setAccountMenu(false)}}}>전체 PC 실행</button>
+      <button type="button" className="sheet-action primary" disabled={busy} onClick={async()=>{if(desktop||confirm('전체 PC의 계정을 갱신할까요?')){await mutate({action:'account',pc:pc.id,all:true},'전체 PC 계정 요청');setAccountMenu(false)}}}>전체 PC 실행</button>
       <button type="button" className="sheet-action" disabled={busy||!pc.online} onClick={async()=>{if(await mutate({action:'account',pc:pc.id},'계정 요청'))setAccountMenu(false)}}>현재 PC 실행</button>
     </Sheet>}
     <div className="character-list">
@@ -49,31 +50,43 @@ export function StatusControls({pc,state,busy,mutate,openInterval}: {pc: Pc; sta
     <p className="next-time">다음 확인 <strong>{pc.status?.[0] || '—'}</strong>{pc.status && <span> · {pc.status[1]==='status_check_button' ? 'Status Check' : pc.status[1]}</span>}</p>
   </Panel>
 }
-type HistoryData = {records: HistoryRow[]; truncated: boolean}
-export function History({state,pc,request,mutate,busy,compact = false, historyName, setHistoryName}: {state: Snapshot; pc: Pc; request: Request; mutate: Mutate; busy: boolean; compact?: boolean; historyName: string; setHistoryName: (name: string) => void}) {
-  const [day,setDay]=useState(state.today)
-  const [data,setData]=useState<HistoryData|null>(null)
+type HistoryData = {records: HistoryRow[]; truncated: boolean; names?: string[]; routines?: string[]}
+export function HistoryDate({day,today,setDay}: {day:string;today:string;setDay:(day:string)=>void}) {
+  const min=new Date(today+'T12:00:00Z');min.setUTCDate(min.getUTCDate()-29)
+  return <><input aria-label="이력 날짜" type="date" value={historyDay(day,today)} min={min.toISOString().slice(0,10)} max={today} onChange={e=>setDay(e.target.value===today?'':e.target.value)}/><button type="button" onClick={()=>setDay('')}>오늘</button></>
+}
+export function History({state,pc,request,mutate,busy,compact = false, historyName, setHistoryName, routine, setRoutine, day, setDay}: {state: Snapshot; pc: Pc; request: Request; mutate: Mutate; busy: boolean; compact?: boolean; historyName: string; setHistoryName: (name: string) => void; routine:string; setRoutine:(name:string)=>void; day:string; setDay:(day:string)=>void}) {
+  const [result,setResult]=useState<{key:string;data?:HistoryData;error?:string}|null>(null)
   const [all,setAll]=useState(false)
   const [failures,setFailures]=useState(false)
   const [limit,setLimit]=useState(100)
   const [refresh,setRefresh]=useState(0)
-  const [error,setError]=useState('')
-  const requestDay = day || state.today
+  const requestDay=historyDay(day,state.today)
+  const scopePc=all?'':pc.id
+  const queryKey=JSON.stringify([requestDay,scopePc,historyName,routine])
+  const data=result?.key===queryKey?result.data:null
+  const error=result?.key===queryKey?result.error:''
   useEffect(() => {
     let active=true
-    void request<HistoryData>({action:'history',day:requestDay}).then(result=>{if(active&&result){setData(result);setError('')}}).catch(e=>{if(active)setError(String(e.message || e))})
+    void request<HistoryData>({action:'history',day:requestDay,...(scopePc?{pc:scopePc}:{}),name:historyName,routine})
+      .then(data=>{if(active&&data)setResult({key:queryKey,data})})
+      .catch(e=>{if(active)setResult({key:queryKey,error:String(e.message||e)})})
     return ()=>{active=false}
-  },[request,requestDay,state.historyRev,refresh])
-  const rows=(data?.records || []).filter(r=>(all || r[1]===pc.id) && (!historyName || r[2]===historyName) && (!failures || state.failureResults.includes(r[4])))
-  const min = new Date(state.today+'T12:00:00Z'); min.setUTCDate(min.getUTCDate()-29)
-  const activeErrors = state.errors.filter(r=>(all || r[1]===pc.id) && (!historyName || r[2]===historyName))
+  },[request,requestDay,scopePc,historyName,routine,queryKey,state.historyRev,refresh])
+  const rows=(data?.records||[]).filter(r=>(!scopePc||r[1]===scopePc)&&(!historyName||r[2]===historyName)&&(!routine||r[3]===routine)&&(!failures||state.failureResults.includes(r[4])))
+  const names=[...new Set([...pc.characters,...(!all?(data?.names??(data?.records||[]).filter(r=>r[1]===pc.id).map(r=>r[2])):[]),...(historyName?[historyName]:[])])]
+  const routines=[...new Set([...configuredCommands(pc),...(data?.routines??(data?.records||[]).map(r=>r[3])),...(routine?[routine]:[])])]
+  const activeErrors = state.errors.filter(r=>(all || r[1]===pc.id) && (!historyName || r[2]===historyName) && (!routine || r[3]===routine))
+  const missing = !compact&&routine&&!historyName&&!all&&requestDay===state.today&&(pc.accountKnown??pc.online)&&data&&!data.truncated
+    ?pc.characters.filter(name=>!data.records.some(r=>r[2]===name&&r[3]===routine)):[]
   return <Panel className="history-panel" title={compact?'상세 실행 이력':'실행 이력'} action={<button className="compact" type="button" onClick={()=>setRefresh(n=>n+1)}>갱신</button>}>
     <div className="history-filters">
-    <div className="history-tools"><input aria-label="이력 날짜" type="date" value={requestDay} min={min.toISOString().slice(0,10)} max={state.today} onChange={e=>{setData(null);setDay(e.target.value)}}/>
+    <div className="history-tools"><HistoryDate day={day} today={state.today} setDay={setDay}/>
       <button type="button" className={all?'active':''} onClick={()=>{setHistoryName('');setAll(v=>!v)}}>{all?'전체 PC':pc.id}</button>
       <button type="button" className={failures?'active':''} onClick={()=>setFailures(v=>!v)}>실패만</button>
     </div>
-    <label className="field">캐릭터별 실행 이력<select value={historyName} onChange={e=>{setAll(false);setLimit(100);setHistoryName(e.target.value)}}><option value="">전체 캐릭터</option>{pc.characters.map(name=><option key={name} value={name}>{name}</option>)}</select></label>
+    <label className="field">캐릭터별 실행 이력<select value={historyName} onChange={e=>{setAll(false);setLimit(100);setHistoryName(e.target.value)}}><option value="">전체 캐릭터</option>{names.map(name=><option key={name} value={name}>{name}</option>)}</select></label>
+    {(!compact||routine)&&<label className="field">루틴<select aria-label="루틴" value={routine} onChange={e=>{setLimit(100);setRoutine(e.target.value)}}><option value="">전체 루틴</option>{routines.map(name=><option key={name} value={name}>{name==='status_check_button'?'Status Check':name}</option>)}</select></label>}
     </div>
     <div className="history-content">
     {activeErrors.length>0 && <section className="active-errors"><h3>미해결 오류 {activeErrors.length}건</h3>{activeErrors.map(r=><div key={r[0]} className="error-row"><div><strong>{r[1]} · {r[2]}</strong><p>{r[3]} · {r[5] || state.resultLabels[r[4]]}</p></div><button type="button" disabled={busy} onClick={()=>{if(confirm('오류 표시만 해제할까요? 실행 이력은 유지돼요.'))void mutate({action:'resolve',pc:r[1],id:r[0],stamp:r[6],manual:false},'오류 표시 해제')}}>해제</button></div>)}</section>}
@@ -86,14 +99,15 @@ export function History({state,pc,request,mutate,busy,compact = false, historyNa
       const bad=state.failureResults.includes(r[4])
       return <article className="record" key={r[0]}><div className="record-top"><time>{r[6].slice(11,19)}</time><span className={'result '+(bad?'failure':r[4]==='SUCCESS'?'success':r[4]==='MANUAL'?'manual':'')}>{state.resultLabels[r[4]]||r[4]}</span></div><strong className="record-title"><span className="record-character">{r[2]}</span> <span className="muted record-separator">·</span> <span className="record-routine">{r[3]==='status_check_button'?'Status Check':r[3]}</span></strong><p>{all?r[1]+' · ':''}{r[5] || '—'}</p>{bad&&<button type="button" className="compact" disabled={busy} onClick={()=>{if(confirm('이 실행 이력을 수동 완료 처리할까요?'))void mutate({action:'resolve',pc:r[1],id:r[0],stamp:r[6],manual:true},'수동 완료')}}>수동 완료</button>}</article>
     })}</div>
+    {missing.length>0&&<p className="muted small missing-characters">미실행: {missing.join(", ")}</p>}
     {!compact && rows.length>limit && <button type="button" onClick={()=>setLimit(n=>n+100)}>더 보기 ({Math.min(limit,rows.length)}/{rows.length})</button>}
     </div>
     {!compact && <button type="button" className="danger-outline" disabled={busy} onClick={()=>{if(confirm('모든 날짜와 PC의 실행 이력을 삭제합니다. 복구할 수 없습니다. 계속할까요?'))void mutate({action:'delete_history',confirmed:true},'이력 삭제')}}>이력 전체 삭제</button>}
   </Panel>
 }
 
-export function Schedule({state,mutate,busy}: {state: Snapshot; mutate: Mutate; busy: boolean}) {
-  return <Panel title="예약 스케줄" action={<button type="button" className="compact primary" disabled={busy} onClick={()=>{if(confirm('오늘의 예약 시간을 다시 설정할까요?'))void mutate({action:'schedule'},'스케줄 설정')}}>스케줄 설정</button>}>
+export function Schedule({state,mutate,busy,desktop}: {state: Snapshot; mutate: Mutate; busy: boolean; desktop: boolean}) {
+  return <Panel title="예약 스케줄" action={<button type="button" className="compact primary" disabled={busy} onClick={()=>{if(desktop||confirm('오늘의 예약 시간을 다시 설정할까요?'))void mutate({action:'schedule'},'스케줄 설정')}}>스케줄 설정</button>}>
     {state.routines.flatMap((group,i)=>group.map(([name,hour],j)=>{
       const dungeon=Object.keys(state.dungeons.options).find(g=>name.startsWith(g))
       return <div className="schedule-row" key={name}><div><strong>{dungeon||name}</strong><p className="muted small">{state.times[i]?.[j]?'예약됨':hour+'시 · 미설정'}</p></div>
@@ -134,14 +148,13 @@ export function Diamonds({state,request,mutate,busy}: {state: Snapshot; request:
 type Screenshot = {data:string;time:string}
 function ScreenshotCard({item,pc,request,refresh,expand}: {item: ImageItem; pc: Pc; request: Request; refresh: number; expand: (image: Screenshot & {name:string})=>void}) {
   const node=useRef<HTMLElement>(null)
-  const [visible,setVisible]=useState(false)
+  const [visible,setVisible]=useState(()=>typeof IntersectionObserver==='undefined')
   const [image,setImage]=useState<Screenshot|null>(null)
   const [error,setError]=useState('')
   useEffect(()=>{
     if(visible)return
     const target=node.current
     if(!target)return
-    if(typeof IntersectionObserver==='undefined'){setVisible(true);return}
     const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){setVisible(true);observer.disconnect()}},{rootMargin:'200px'})
     observer.observe(target)
     return ()=>observer.disconnect()
@@ -153,7 +166,7 @@ function ScreenshotCard({item,pc,request,refresh,expand}: {item: ImageItem; pc: 
     return ()=>{active=false}
   },[visible,pc.id,item.name,item.time,request,refresh])
   return <article ref={node} className="screenshot-card">
-    <header><strong>{item.name}</strong><small>{image?.time||item.time}</small></header>
+    <header><strong title={item.name}>{item.name}</strong><small title={image?.time||item.time}><span className="image-time-full">{image?.time||item.time}</span><span className="image-time-short">{(image?.time||item.time).slice(5,16)}</span></small></header>
     {image?<button type="button" className="screenshot-preview" aria-label={item.name+' 스크린샷 확대'} onClick={()=>expand({...image,name:item.name})}><img src={image.data} alt={item.name+' 스크린샷'}/></button>:<div className="screenshot-placeholder">{error||'이미지 불러오는 중…'}</div>}
     {image&&error&&<p className="error-text small">{error}</p>}
   </article>

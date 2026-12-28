@@ -5,13 +5,15 @@ import type { Command, Payload, Request, Mutate, Pc } from './types'
 import { CommandGroups, PcTabs, RoutineButton, Sheet, RunningStatus } from './components'
 import { isRunning } from './commands'
 import { Characters, StatusControls, History, Schedule, Diamonds, Images } from './views'
+import { useDesktop } from './layout'
+import { ReportView } from './ReportViews'
 import './App.css'
 
-type Page = 'home'|'history'|'schedule'|'diamonds'|'images'
+type Page = 'home'|'history'|'schedule'|'diamonds'|'images'|'results'|'overview'
 const pages: {id:Page; label:string; mark:string}[] = [
   {id:'home',label:'홈',mark:'⌂'}, {id:'history',label:'이력',mark:'≡'},
   {id:'schedule',label:'스케줄',mark:'◷'}, {id:'diamonds',label:'다이아',mark:'◇'},
-  {id:'images',label:'이미지',mark:'▣'},
+  {id:'images',label:'이미지',mark:'▣'}, {id:'results',label:'루틴표',mark:'▤'}, {id:'overview',label:'전체표',mark:'▥'},
 ]
 type Menu = {kind:'command';pc:string;cmd:Command} | {kind:'subgroup';pc:string;name:string;items:Command[]} | {kind:'interval';pc:string}
 
@@ -68,9 +70,14 @@ function IntervalMenu({pc,busy,mutate,close}: {pc:Pc;busy:boolean;mutate:Mutate;
 export default function App() {
   const [token,setToken]=useState(readToken)
   const connection=useConnection(token)
+  const desktop=useDesktop()
+  const [dismissed,setDismissed]=useState<string[]>([])
   const [pcId,setPcId]=useState('PC01')
   const [historyName,setHistoryName]=useState('')
+  const [historyRoutine,setHistoryRoutine]=useState('')
+  const [day,setDay]=useState('')
   const [page,setPage]=useState<Page>('home')
+  const currentPage=desktop&&page==='images'?'home':page
   const [menu,setMenu]=useState<Menu|null>(null)
   const [notice,setNotice]=useState<{text:string;error:boolean}|null>(null)
   const [busy,setBusy]=useState(false)
@@ -94,7 +101,7 @@ export default function App() {
     } catch(e) {setNotice({text:e instanceof Error?e.message:'요청 실패',error:true});return false}
     finally {pending.current=false;setBusy(false)}
   },[rawRequest])
-  const logout=()=>{connection.logout();saveToken('',false);setToken('');setMenu(null);setNotice(null)}
+  const logout=()=>{connection.logout();saveToken('',false);setToken('');setMenu(null);setNotice(null);setDismissed([])}
   const login=(key:string,remember:boolean)=>{saveToken(key,remember);setToken(key)}
   async function run(pc:Pc,cmd:Command,all=false) {
     if(!all && !pc.online) {setNotice({text:'PC가 연결되어 있지 않습니다.',error:true});return false}
@@ -103,38 +110,46 @@ export default function App() {
     return mutate({action:'run',pc:pc.id,name:cmd.name,all,confirmed:true},'명령 전송 완료')
   }
   const state=connection.state
+  const serverErrors=connection.serverErrors.filter(item=>!dismissed.includes(item.id))
+  const serverErrorPanel=serverErrors.length>0&&<div className="server-error-notice" role="alert"><div><strong>서버 내부 오류</strong>{serverErrors.map(item=><p key={item.id}><time>{item.time}</time> {item.message}</p>)}</div><button className="compact" onClick={()=>setDismissed(connection.serverErrors.map(item=>item.id))}>닫기</button></div>
   if(!token)return <Login error={connection.error} onLogin={login}/>
-  if(!state)return <main className="login-shell"><section className="login-card"><div className="brand"><img src="/icon-192.png" alt=""/><div><h1>Lin2M Manager</h1><p>서버 연결</p></div></div><div className="connection-wait"><span className="dot offline"/>{connection.error||'서버 상태를 불러오는 중…'}</div><button className="primary" onClick={connection.reconnect}>다시 연결</button><button onClick={logout}>접속 키 다시 입력</button><p className="small muted">연결되지 않은 동안에는 명령을 실행하지 않습니다.</p></section></main>
+  if(!state)return <main className="login-shell"><section className="login-card"><div className="brand"><img src="/icon-192.png" alt=""/><div><h1>Lin2M Manager</h1><p>서버 연결</p></div></div><div className="connection-wait"><span className="dot offline"/>{connection.error||'서버 상태를 불러오는 중…'}</div>{serverErrorPanel}<button className="primary" onClick={connection.reconnect}>다시 연결</button><button onClick={logout}>접속 키 다시 입력</button><p className="small muted">연결되지 않은 동안에는 명령을 실행하지 않습니다.</p></section></main>
   const pc=state.pcs.find(p=>p.id===pcId)||state.pcs[0]
   if(!pc)return <main className="login-shell"><section className="login-card">등록된 PC가 없습니다.<button onClick={logout}>연결 종료</button></section></main>
   const menuPc=menu&&state.pcs.find(p=>p.id===menu.pc)
   const navigate=(next:Page)=>{setPage(next);setMenu(null);window.scrollTo({top:0})}
+  const resetFilters=()=>{setHistoryName('');setHistoryRoutine('')}
+  const openHistory=(id:string,name:string,routine:string)=>{setPcId(id);setHistoryName(name);setHistoryRoutine(routine);navigate('history')}
+  const historyProps={state,pc,request,mutate,busy,historyName,setHistoryName,routine:historyRoutine,setRoutine:setHistoryRoutine,day,setDay}
   return <div className="app-shell">
     <header className="app-header"><div className="brand"><img src="/icon-192.png" alt=""/><div><h1>Lin2M Manager</h1><p>원격 관리</p></div></div>
       <div className="header-actions"><span className="server-online"><span className="dot online"/>연결됨</span><button type="button" className="compact" onClick={logout}>연결 종료</button></div>
     </header>
-    <PcTabs state={state} pc={pc} choose={id=>{setPcId(id);setHistoryName('');setMenu(null);if(page==='schedule'||page==='diamonds')navigate('home')}}/>
+    <PcTabs state={state} pc={pc} desktop={desktop} choose={id=>{setPcId(id);resetFilters();setMenu(null);if(currentPage==='schedule'||currentPage==='diamonds'||currentPage==='overview')navigate('home')}}/>
     {notice&&<div role="status" className={'notice'+(notice.error?' warning':'')}><span>{notice.text}</span><button type="button" aria-label="메시지 닫기" onClick={()=>setNotice(null)}>×</button></div>}
-    <main className={'workspace '+(page==='home'?'home':'secondary')}>
-      {page==='home'&&<>
+    {serverErrorPanel}
+    <main className={'workspace '+(currentPage==='home'?'home':'secondary')}>
+      {currentPage==='home'&&<>
         <div className="control-column">
           <RunningStatus key={'running:'+pc.id} pc={pc} state={state} ended={connection.endedByPc[pc.id] ?? []}/>
-          <Characters key={'characters:'+pc.id} pc={pc} state={state} busy={busy} mutate={mutate} openErrors={()=>{setHistoryName('');navigate('history')}}/>
-          <aside className="desktop-history"><History key={pc.id+':'+historyName} state={state} pc={pc} request={request} mutate={mutate} busy={busy} historyName={historyName} setHistoryName={setHistoryName} compact/></aside>
+          <Characters key={'characters:'+pc.id} pc={pc} state={state} busy={busy} mutate={mutate} desktop={desktop} resetFilters={resetFilters} openErrors={()=>{resetFilters();navigate('history')}}/>
+          {desktop&&<aside className="desktop-history"><History key={pc.id} {...historyProps} compact/></aside>}
           <StatusControls key={'status:'+pc.id} pc={pc} state={state} busy={busy} mutate={mutate} openInterval={()=>setMenu({kind:'interval',pc:pc.id})}/>
           <div className="command-area">
             <div className="group-heading"><h2>명령 실행</h2><span className="muted small">길게 누르기 / 우클릭: 메뉴</span></div>
             <CommandGroups key={'commands:'+pc.id} pc={pc} disabled={busy} run={cmd=>void run(pc,cmd)}
               menu={cmd=>setMenu({kind:'command',pc:pc.id,cmd})} subgroup={(name,items)=>setMenu({kind:'subgroup',pc:pc.id,name,items})}/>
           </div>
+          {desktop&&<aside className="desktop-images"><Images key={pc.id} state={state} pc={pc} request={request}/></aside>}
         </div>
       </>}
-      {page==='history'&&<History key={pc.id+':'+historyName} state={state} pc={pc} request={request} mutate={mutate} busy={busy} historyName={historyName} setHistoryName={setHistoryName}/>}
-      {page==='schedule'&&<Schedule state={state} mutate={mutate} busy={busy}/>}
-      {page==='diamonds'&&<Diamonds state={state} request={request} mutate={mutate} busy={busy}/>}
-      {page==='images'&&<Images key={pc.id} state={state} pc={pc} request={request}/>}
+      {currentPage==='history'&&<History key={pc.id} {...historyProps}/>}
+      {currentPage==='schedule'&&<Schedule state={state} mutate={mutate} busy={busy} desktop={desktop}/>}
+      {currentPage==='diamonds'&&<Diamonds state={state} request={request} mutate={mutate} busy={busy}/>}
+      {currentPage==='images'&&<Images key={pc.id} state={state} pc={pc} request={request}/>}
+      {(currentPage==='results'||currentPage==='overview')&&<ReportView state={state} pc={pc} request={request} day={day} setDay={setDay} overview={currentPage==='overview'} openHistory={openHistory}/>}
     </main>
-    <nav className="bottom-nav" aria-label="화면 이동">{pages.map(p=><button type="button" key={p.id} aria-current={page===p.id?'page':undefined} onClick={()=>navigate(p.id)} className={page===p.id?'active':''}><span aria-hidden="true">{p.mark}</span>{p.label}</button>)}</nav>
+    <nav className="bottom-nav" aria-label="화면 이동">{pages.filter(p=>!desktop||p.id!=='images').map(p=><button type="button" key={p.id} aria-current={currentPage===p.id?'page':undefined} onClick={()=>navigate(p.id)} className={currentPage===p.id?'active':''}><span aria-hidden="true">{p.mark}</span>{p.label}</button>)}</nav>
     {menu&&menuPc&&menu.kind==='command'&&<CommandMenu key={menuPc.id+menu.cmd.name} pc={menuPc} cmd={menu.cmd} busy={busy} run={run} mutate={mutate} close={()=>setMenu(null)}/>}
     {menu&&menuPc&&menu.kind==='interval'&&<IntervalMenu key={menuPc.id} pc={menuPc} busy={busy} mutate={mutate} close={()=>setMenu(null)}/>}
     {menu&&menuPc&&menu.kind==='subgroup'&&<Sheet title={menu.name} subtitle={menuPc.id} close={()=>setMenu(null)}>

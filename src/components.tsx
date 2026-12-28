@@ -70,8 +70,15 @@ export function Toggle({enabled, label, onClick, disabled}: {enabled: boolean; l
     <span>{label}</span><strong>{enabled ? 'ON' : 'OFF'}</strong>
   </button>
 }
-export function PcTabs({state, pc, choose}: {state: Snapshot; pc: Pc; choose: (id: string) => void}) {
-  return <div className="pc-tabs" role="tablist" aria-label="PC 선택">{state.pcs.map(p => {
+export function PcTabs({state, pc, choose, desktop}: {state: Snapshot; pc: Pc; choose: (id: string) => void; desktop: boolean}) {
+  const lastWheel=useRef(0)
+  return <div className="pc-tabs" role="tablist" aria-label="PC 선택" onWheel={e=>{
+    if(!desktop||!e.deltaY||Date.now()-lastWheel.current<120)return
+    lastWheel.current=Date.now()
+    const current=state.pcs.findIndex(p=>p.id===pc.id)
+    const next=state.pcs[Math.max(0,Math.min(state.pcs.length-1,current+Math.sign(e.deltaY)))]
+    if(next&&next.id!==pc.id)choose(next.id)
+  }}>{state.pcs.map(p => {
     const error = state.errors.some(r => r[1] === p.id)
     return <button type="button" role="tab" aria-selected={pc.id === p.id} key={p.id} onClick={() => choose(p.id)}
       className={'pc-tab' + (pc.id === p.id ? ' active' : '') + (error ? ' error' : '')}>
