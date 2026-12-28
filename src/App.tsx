@@ -104,8 +104,7 @@ export default function App() {
   const login=(key:string,remember:boolean)=>{saveToken(key,remember);setToken(key)}
   async function run(pc:Pc,cmd:Command,all=false) {
     if(!all && !pc.online) {setNotice({text:'PC가 연결되어 있지 않습니다.',error:true});return false}
-    if (all && !confirm(cmd.name+'을 모든 PC의 선택된 캐릭터에 실행할까요?')) return false
-    if (['재시작','로그삭제'].includes(cmd.name) && !confirm(cmd.name+' 명령을 실행할까요?'))return false
+    if (['재시작','로그삭제'].includes(cmd.name) && !confirm((all?'전체 PC의 ':'현재 PC의 ')+cmd.name+' 명령을 실행할까요?'))return false
     return mutate({action:'run',pc:pc.id,name:cmd.name,all,confirmed:true},'명령 전송 완료')
   }
   const state=connection.state
@@ -131,7 +130,7 @@ export default function App() {
       {currentPage==='home'&&<>
         <div className="control-column">
           <RunningStatus key={'running:'+pc.id} pc={pc} state={state} ended={connection.endedByPc[pc.id] ?? []}/>
-          <Characters key={'characters:'+pc.id} pc={pc} state={state} busy={busy} mutate={mutate} desktop={desktop} resetFilters={resetFilters} openErrors={()=>{resetFilters();navigate('history')}}/>
+          <Characters key={'characters:'+pc.id} pc={pc} state={state} busy={busy} mutate={mutate} resetFilters={resetFilters} openErrors={()=>{resetFilters();navigate('history')}}/>
           {desktop&&<aside className="desktop-history"><History key={pc.id} {...historyProps} compact/></aside>}
           <StatusControls key={'status:'+pc.id} pc={pc} state={state} busy={busy} mutate={mutate} openInterval={()=>setMenu({kind:'interval',pc:pc.id})}/>
           <div className="command-area">
@@ -143,7 +142,7 @@ export default function App() {
         </div>
       </>}
       {currentPage==='history'&&<History key={pc.id} {...historyProps}/>}
-      {currentPage==='schedule'&&<Schedule state={state} mutate={mutate} busy={busy} desktop={desktop}/>}
+      {currentPage==='schedule'&&<Schedule state={state} mutate={mutate} busy={busy}/>}
       {currentPage==='diamonds'&&<Diamonds state={state} request={request} mutate={mutate} busy={busy}/>}
       {currentPage==='images'&&<Images key={pc.id} state={state} pc={pc} request={request}/>}
       {(currentPage==='results'||currentPage==='overview')&&<ReportView state={state} pc={pc} request={request} day={day} setDay={setDay} overview={currentPage==='overview'} openHistory={openHistory}/>}
