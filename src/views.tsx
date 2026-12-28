@@ -5,13 +5,25 @@ import { configuredCommands, historyDay } from './reports'
 
 export function Characters({pc, state, busy, mutate, openErrors, desktop, resetFilters}: {pc: Pc; state: Snapshot; busy: boolean; mutate: Mutate; openErrors: () => void; desktop: boolean; resetFilters: () => void}) {
   const [accountMenu,setAccountMenu]=useState(false)
+  const resetButton=useRef<HTMLButtonElement>(null)
+  useEffect(()=>{
+    function onKeyDown(e:KeyboardEvent) {
+      if(e.key!=='F1'||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!document.hasFocus())return
+      e.preventDefault()
+      if(e.repeat||e.isComposing||document.querySelector('dialog[open]'))return
+      if(e.target instanceof Element&&e.target.closest('input:not([type="checkbox"]):not([type="radio"]),textarea,select,[contenteditable]:not([contenteditable="false"])'))return
+      resetButton.current?.click()
+    }
+    window.addEventListener('keydown',onKeyDown)
+    return()=>window.removeEventListener('keydown',onKeyDown)
+  },[])
   const all = pc.characters.length > 0 && pc.characters.every(n => pc.selected.includes(n))
   const change = (names: string[]) => void mutate({action:'select',pc:pc.id,names})
   return <Panel title="캐릭터 상태" className="characters-panel" action={<span className="muted small">{pc.selected.length}/{pc.characters.length} 선택</span>}>
     <div className="character-controls">
       <label className="check-label"><input type="checkbox" checked={all} disabled={busy || !pc.online || !pc.characters.length} onChange={e => change(e.target.checked ? pc.characters : [])}/>전체 선택</label>
       <RoutineButton className="compact" label="계정 갱신" disabled={busy} onRun={()=>{if(pc.online)void mutate({action:'account',pc:pc.id},'계정 요청')}} onMenu={()=>setAccountMenu(true)}/>
-      <button type="button" className="compact" disabled={busy} onClick={async()=>{if(await mutate({action:'reset',pc:pc.id},'오류 표시 초기화'))resetFilters()}}>Reset</button>
+      <button ref={resetButton} type="button" title="오류 표시 초기화 (F1)" aria-keyshortcuts="F1" className="compact" disabled={busy} onClick={async()=>{if(await mutate({action:'reset',pc:pc.id},'오류 표시 초기화'))resetFilters()}}>Reset</button>
     </div>
     {accountMenu&&<Sheet title="계정 갱신" subtitle={pc.id} close={()=>setAccountMenu(false)}>
       <button type="button" className="sheet-action primary" disabled={busy} onClick={async()=>{if(desktop||confirm('전체 PC의 계정을 갱신할까요?')){await mutate({action:'account',pc:pc.id,all:true},'전체 PC 계정 요청');setAccountMenu(false)}}}>전체 PC 실행</button>
