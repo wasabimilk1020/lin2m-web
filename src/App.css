@@ -329,3 +329,57 @@
   .command-grid .toggle-command > .routine-button,.command-grid .toggle-choices button {min-height:23px}
   .command-grid {gap:2px}
 }
+
+/* Button configuration is a separate workspace, leaving the compact home unchanged. */
+.bottom-nav {grid-template-columns:repeat(8,minmax(0,1fr))}
+.json-editor-container {min-width:0;min-height:0}
+.json-editor-panel {display:flex;flex-direction:column;gap:9px;min-width:0;min-height:0}
+.json-editor-header {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.json-editor-header h2 {margin-right:auto}
+.json-editor-header h2 span {font-size:13px;margin-left:6px}
+.json-editor-header > span {font-size:12px}
+.json-dirty {color:var(--red)}
+.json-group-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.json-group-tabs button {display:flex;align-items:center;justify-content:center;gap:5px;padding:3px;white-space:nowrap}
+.json-group-tabs button.active {background:#244c47;border-color:var(--accent);color:var(--accent)}
+.json-group-tabs button small {font-size:11px;color:var(--muted)}
+.json-row-actions {display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.json-row-actions button {padding:3px 9px;font-size:13px}
+.json-row-actions span {margin-left:auto}
+.json-table-scroll {overflow:auto;max-width:100%;min-height:0;border:1px solid var(--border);border-radius:7px;max-height:max(160px,calc(100dvh - 445px));overscroll-behavior:contain}
+.json-table {width:100%;min-width:850px;table-layout:fixed;border-collapse:separate;border-spacing:0}
+.json-table th,.json-table td {padding:3px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);text-align:left}
+.json-table th {background:#203744;position:sticky;top:0;z-index:2;font-size:12px;text-align:center}
+.json-table th:first-child {width:48px}
+.json-table th:nth-child(2) {width:162px}
+.json-table th:nth-child(3),.json-table th:nth-child(4) {width:116px}
+.json-table tr.selected td {background:#244942}
+.json-table td input {display:block;width:100%;min-width:0;padding:5px 6px;border-radius:4px;font-size:14px;min-height:40px}
+.json-table td input[readonly] {color:var(--muted);background:#203744}
+.json-table .json-select-row {width:100%;min-height:40px;padding:0;border-radius:4px;font-size:12px}
+.json-select-row[aria-pressed=true] {background:#36665c;color:var(--accent);border-color:var(--accent)}
+.json-bundle-table {min-width:560px}
+.json-bundle-table th:nth-child(2) {width:125px}
+.json-bundle-table th:nth-child(3) {width:auto}
+.json-save-actions {display:flex;gap:8px}
+.json-save-actions button {flex:1;padding:5px 8px}
+.json-save {color:var(--green);border-color:#39775d;background:#20443a}
+.json-save.dirty {color:var(--red);border-color:#a7545c;background:#442c34}
+@media (min-width:820px) and (pointer:fine) {
+  .json-editor-container:not([hidden]) {height:100%}
+  .json-editor-panel {height:100%;gap:6px}
+  .json-editor-header,.json-group-tabs,.json-row-actions,.json-save-actions {flex:none}
+  .json-group-tabs {display:flex}
+  .json-group-tabs button {min-width:95px}
+  .json-group-tabs button,.json-row-actions button,.json-save-actions button {min-height:29px}
+  .json-table-scroll {flex:1;max-height:none}
+  .json-table {min-width:780px}
+  .json-table td input,.json-table .json-select-row {min-height:27px;font-size:12px;padding:3px 5px}
+  .json-table th:first-child {width:42px}
+  .json-table th:nth-child(2) {width:158px}
+  .json-table th:nth-child(3),.json-table th:nth-child(4) {width:110px}
+  .json-bundle-table {min-width:400px}
+  .json-bundle-table th:nth-child(3) {width:auto}
+  .json-save-actions {justify-content:flex-end}
+  .json-save-actions button {flex:0 1 180px}
+}

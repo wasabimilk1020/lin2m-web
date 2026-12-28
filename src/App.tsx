@@ -7,13 +7,14 @@ import { isRunning } from './commands'
 import { Characters, StatusControls, History, Schedule, Diamonds, Images } from './views'
 import { useDesktop } from './layout'
 import { ReportView } from './ReportViews'
+import JsonEditor from './JsonEditor'
 import './App.css'
 
-type Page = 'home'|'history'|'schedule'|'diamonds'|'images'|'results'|'overview'
+type Page = 'home'|'history'|'schedule'|'diamonds'|'images'|'results'|'overview'|'json'
 const pages: {id:Page; label:string; mark:string}[] = [
   {id:'home',label:'홈',mark:'⌂'}, {id:'history',label:'이력',mark:'≡'},
   {id:'schedule',label:'스케줄',mark:'◷'}, {id:'diamonds',label:'다이아',mark:'◇'},
-  {id:'images',label:'이미지',mark:'▣'}, {id:'results',label:'루틴표',mark:'▤'}, {id:'overview',label:'전체표',mark:'▥'},
+  {id:'images',label:'이미지',mark:'▣'}, {id:'results',label:'루틴표',mark:'▤'}, {id:'overview',label:'전체표',mark:'▥'}, {id:'json',label:'JSON',mark:'⊞'},
 ]
 type Menu = {kind:'command';pc:string;cmd:Command} | {kind:'subgroup';pc:string;name:string;items:Command[]} | {kind:'interval';pc:string}
 
@@ -145,6 +146,7 @@ export default function App() {
       {currentPage==='schedule'&&<Schedule state={state} mutate={mutate} busy={busy}/>}
       {currentPage==='diamonds'&&<Diamonds state={state} request={request} mutate={mutate} busy={busy}/>}
       {currentPage==='images'&&<Images key={pc.id} state={state} pc={pc} request={request}/>}
+      <JsonEditor active={currentPage==='json'} pcId={pc.id} request={request}/>
       {(currentPage==='results'||currentPage==='overview')&&<ReportView state={state} pc={pc} request={request} day={day} setDay={setDay} overview={currentPage==='overview'} openHistory={openHistory}/>}
     </main>
     <nav className="bottom-nav" aria-label="화면 이동">{pages.filter(p=>!desktop||p.id!=='images').map(p=><button type="button" key={p.id} aria-current={currentPage===p.id?'page':undefined} onClick={()=>navigate(p.id)} className={currentPage===p.id?'active':''}><span aria-hidden="true">{p.mark}</span>{p.label}</button>)}</nav>
