@@ -83,7 +83,7 @@ export default function App() {
   const [busy,setBusy]=useState(false)
   const pending=useRef(false)
   const rawRequest=connection.request
-  const request: Request=useCallback(async <T,>(payload:Payload)=>rawRequest<T>(payload),[rawRequest])
+  const request: Request=useCallback(async <T,>(payload:Payload)=>rawRequest<T>(payload),[rawRequest,token,connection.connected])
   const mutate: Mutate=useCallback(async(payload)=>{
     if(pending.current)return false
     pending.current=true;setBusy(true)
