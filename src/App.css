@@ -386,3 +386,21 @@
 
 .bottom-nav button.schedule-configured {color:var(--green)}
 .bottom-nav button.schedule-unconfigured {color:var(--red)}
+
+/* Mobile PC tabs: four per row, with running counts on a second line. */
+@media not all and (min-width: 820px) and (pointer: fine) {
+  .pc-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+  .pc-tab {
+    min-width: 0;
+    padding: 5px 4px;
+    gap: 3px;
+    font-size: 13px;
+  }
+  .pc-tab > span:not(.pc-running) { white-space: nowrap; }
+}
