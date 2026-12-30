@@ -52,7 +52,7 @@ export function RoutineButton({label, disabled, running, onRun, onMenu, title, c
     clear(); suppress.current = true
     if (e.button === 2 && !disabled && !running) onMenu()
   }
-  return <button type="button" className={className + (running ? ' running' : '')}
+  return <button type="button" className={'long-press-target ' + className + (running ? ' running' : '')}
     aria-pressed={pressed} title={title || '클릭: 현재 PC · 우클릭 또는 1초 터치: 메뉴'}
     disabled={disabled || running} onPointerDown={down} onPointerMove={move}
     onPointerUp={end} onPointerLeave={end} onPointerCancel={() => {suppress.current = true; end()}}
