@@ -43,15 +43,17 @@ function Login({error,onLogin}: {error:string;onLogin:(token:string,remember:boo
 }
 function CommandMenu({pc,cmd,busy,run,mutate,close}: {pc:Pc;cmd:Command;busy:boolean;run:(pc:Pc,cmd:Command,all?:boolean)=>Promise<boolean>;mutate:Mutate;close:()=>void}) {
   const rare=cmd.name==='희귀분해ON'||cmd.name==='희귀분해OFF'
-  const [mask,setMask]=useState(pc.rareMask||1)
+  const skill=cmd.name==='스킬분해ON'||cmd.name==='스킬분해OFF'
+  const savedMask=skill?pc.skillMask:pc.rareMask
+  const [mask,setMask]=useState(savedMask||1)
   async function save(all:boolean) {
-    if(await mutate({action:'rare',pc:pc.id,mask,all},'조건 저장'))close()
+    if(await mutate({action:skill?'skill':'rare',pc:pc.id,mask,all},'조건 저장'))close()
   }
   return <Sheet title={cmd.name} subtitle={pc.id} close={close}>
     {cmd.members&&<p className="muted">{cmd.members.join(' → ')}</p>}
     <button className="sheet-action primary" type="button" disabled={busy||isRunning(pc,cmd)} onClick={async()=>{if(await run(pc,cmd,true))close()}}>전체 PC 실행</button>
     <button className="sheet-action" type="button" disabled={busy||!pc.online||isRunning(pc,cmd)} onClick={async()=>{if(await run(pc,cmd))close()}}>현재 PC 실행</button>
-    {rare&&pc.rareMask!==null&&<section className="condition-settings"><h3>희귀분해 ON 조건</h3><p className="muted small">선택하지 않은 조건은 OFF로 설정됩니다. 저장만 하고 실행하지 않아요.</p>
+    {(rare||skill)&&savedMask!=null&&<section className="condition-settings"><h3>{skill?'스킬분해':'희귀분해'} ON 조건</h3><p className="muted small">선택하지 않은 조건은 OFF로 설정됩니다. 저장만 하고 실행하지 않아요.</p>
       {[1,2,4].map((bit,i)=><label className="condition-row" key={bit}><input type="checkbox" checked={!!(mask&bit)} onChange={e=>setMask(v=>e.target.checked?v|bit:v&~bit)}/><strong>조건 {i+1}</strong></label>)}
       <button type="button" className="sheet-action" disabled={busy||!mask} onClick={()=>void save(false)}>현재 PC 저장</button>
       <button type="button" className="sheet-action" disabled={busy||!mask} onClick={()=>void save(true)}>전체 PC 저장</button>

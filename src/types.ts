@@ -3,7 +3,7 @@ export type Group = { name: string; buttons: Command[] }
 export type Pc = {
   id: string; online: boolean; accountKnown?: boolean; characters: string[]; selected: string[]
   running: string[]; logs: Record<string, { time: string; message: string }>
-  groups: Group[]; rareMask: number | null; interval: number; status: [string, string] | null
+  groups: Group[]; rareMask: number | null; skillMask?: number | null; interval: number; status: [string, string] | null
 }
 export type HistoryRow = [number, string, string, string, string, string, string]
 export type DiamondRow = [string, string, string, number | null, string | null]

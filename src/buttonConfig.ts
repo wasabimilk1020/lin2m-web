@@ -7,6 +7,8 @@ export type ConfigGroup = { name: string; rows: { name: string; config: Config }
 export type ButtonConfig = { groups: ConfigGroup[]; versions: Record<string, string> }
 export type DraftRow = Record<TextField, string>
 export type DraftGroup = { name: string; rows: DraftRow[] }
+export const isConditionOn = (name: string) => name === '희귀분해ON' || name === '스킬분해ON'
+export const isConditionOff = (name: string) => name === '희귀분해OFF' || name === '스킬분해OFF'
 export const emptyRow = (): DraftRow => ({
   name: '', subgroup: '', display_name: '', x: '0', y: '0',
   xRange: '0', yRange: '0', charging: '0', commands: '',
@@ -44,8 +46,8 @@ export function serializeDraft(groups: DraftGroup[]): ConfigGroup[] {
         if (!/^-?\d+$/.test(text) || !Number.isSafeInteger(value)) throw new Error(name + ': ' + key + ' 값은 정수여야 합니다.')
         config[key] = value
       }
-      if (name === '희귀분해ON' && (config.charging! < 1 || config.charging! > 7)) throw new Error('희귀분해ON 조건 값은 1~7이어야 합니다.')
-      if (name === '희귀분해OFF') config.charging = 0
+      if (isConditionOn(name) && (config.charging! < 1 || config.charging! > 7)) throw new Error(name + ' 조건 값은 1~7이어야 합니다.')
+      if (isConditionOff(name)) config.charging = 0
       if (row.subgroup.trim()) config.subgroup = row.subgroup.trim()
       if (row.display_name.trim()) config.display_name = row.display_name.trim()
       return {name, config}

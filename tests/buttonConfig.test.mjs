@@ -43,3 +43,13 @@ test('rare bitmask is 1–7 and OFF is always zero',()=>{
   draft[1].rows[0].charging='0'
   assert.throws(()=>serializeDraft(draft),/1~7/)
 })
+
+test('skill conditions are independent of rare and share the ON/OFF validation',()=>{
+  const draft=makeDraft(groups)
+  draft[1].rows.push({...emptyRow(),name:'스킬분해ON',charging:'6'},{...emptyRow(),name:'스킬분해OFF',charging:'7'})
+  assert.deepEqual(serializeDraft(draft)[1].rows.map(r=>r.config.charging),[5,0,6,0])
+  for(const bad of ['0','8','-1']){
+    draft[1].rows[2].charging=bad
+    assert.throws(()=>serializeDraft(draft),/스킬분해ON 조건 값은 1~7/)
+  }
+})
