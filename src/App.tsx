@@ -54,7 +54,7 @@ function CommandMenu({pc,cmd,busy,run,mutate,close}: {pc:Pc;cmd:Command;busy:boo
     <button className="sheet-action primary" type="button" disabled={busy||isRunning(pc,cmd)} onClick={async()=>{if(await run(pc,cmd,true))close()}}>전체 PC 실행</button>
     <button className="sheet-action" type="button" disabled={busy||!pc.online||isRunning(pc,cmd)} onClick={async()=>{if(await run(pc,cmd))close()}}>현재 PC 실행</button>
     {(rare||skill)&&savedMask!=null&&<section className="condition-settings"><h3>{skill?'스킬분해':'희귀분해'} ON 조건</h3><p className="muted small">선택하지 않은 조건은 OFF로 설정됩니다. 저장만 하고 실행하지 않아요.</p>
-      {[1,2,4].map((bit,i)=><label className="condition-row" key={bit}><input type="checkbox" checked={!!(mask&bit)} onChange={e=>setMask(v=>e.target.checked?v|bit:v&~bit)}/><strong>조건 {i+1}</strong></label>)}
+      {[1,2,4].map((bit,i)=><label className="condition-row" key={bit}><input type="checkbox" checked={!!(mask&bit)} onChange={e=>setMask(v=>e.target.checked?v|bit:v&~bit)}/><strong>{skill?['일반','고급','희귀'][i]:`조건 ${i+1}`}</strong></label>)}
       <button type="button" className="sheet-action" disabled={busy||!mask} onClick={()=>void save(false)}>현재 PC 저장</button>
       <button type="button" className="sheet-action" disabled={busy||!mask} onClick={()=>void save(true)}>전체 PC 저장</button>
     </section>}
