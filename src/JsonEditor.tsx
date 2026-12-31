@@ -136,7 +136,7 @@ export default function JsonEditor({active, pcId, request}: {active:boolean; pcI
             <thead><tr><th scope="col" aria-label="행 선택">선택</th>{cols.map(c=><th key={c.key} scope="col" title={c.title}>{c.label}</th>)}</tr></thead>
             <tbody>{rows.map((row,index)=><tr key={index} className={selection===index?'selected':''} onFocus={()=>pick(index)} onClick={()=>pick(index)}>
               <td><button type="button" className="json-select-row" aria-label={'행 '+(index+1)+' 선택'} aria-pressed={selection===index} disabled={saving} onClick={()=>pick(index)}>{index+1}</button></td>
-              {cols.map(c=><td key={c.key} className={'json-cell-'+c.key}><input aria-label={c.label+' '+(index+1)+'행'} title={c.key==='charging'&&isConditionOn(row.name)?row.name==='스킬분해ON'?'1=일반, 2=고급, 4=희귀 (합산 가능)':'1=조건 1, 2=조건 2, 4=조건 3 (합산 가능)':c.title} value={c.key==='charging'&&isConditionOff(row.name)?'0':row[c.key]} inputMode={c.numeric?'numeric':undefined} readOnly={c.key==='charging'&&isConditionOff(row.name)} disabled={saving} onChange={e=>edit(index,c.key,e.target.value)}/></td>)}
+              {cols.map(c=><td key={c.key} className={'json-cell-'+c.key}><input aria-label={c.label+' '+(index+1)+'행'} title={c.key==='charging'&&isConditionOn(row.name)?row.name==='스킬분해ON'?'1=일반, 2=고급, 4=희귀 (합산 가능)':'1=정수추출, 2=상급분해, 4=일반분해 (합산 가능)':c.title} value={c.key==='charging'&&isConditionOff(row.name)?'0':row[c.key]} inputMode={c.numeric?'numeric':undefined} readOnly={c.key==='charging'&&isConditionOff(row.name)} disabled={saving} onChange={e=>edit(index,c.key,e.target.value)}/></td>)}
             </tr>)}</tbody>
           </table>
           {!rows.length&&<p className="empty">등록된 버튼이 없습니다. 행을 추가해 주세요.</p>}
