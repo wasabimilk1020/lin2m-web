@@ -73,31 +73,48 @@ function IntervalMenu({pc,busy,mutate,close}: {pc:Pc;busy:boolean;mutate:Mutate;
 }
 
 type DungeonTimeSnapshot = {captured_at:string; normal:string[]; world:string[]}
-function DungeonTimes({pc,name,request,revision,close}: {pc:Pc;name:string;request:Request;revision:number;close:()=>void}) {
+const dungeonNames = {
+  normal:['격전의 섬','파괴된 성채','크루마 탑','안타라스의 동굴','상아탑','여명의 사원','최후의 병기고'],
+  world:['네크로폴리스','스파인 분쟁지대','베오라의 유적','오만의 탑'],
+}
+function DungeonTimes({pc,request,revision,close}: {pc:Pc;request:Request;revision:number;close:()=>void}) {
   const [category,setCategory]=useState<'normal'|'world'>('normal')
+  const [index,setIndex]=useState(0)
   const [refresh,setRefresh]=useState(0)
-  const [result,setResult]=useState<{name:string;data:DungeonTimeSnapshot|null;error:string}|null>(null)
+  const [results,setResults]=useState<Record<string,{data:DungeonTimeSnapshot|null;error:string}>>({})
+  const namesKey=JSON.stringify(pc.characters)
   useEffect(()=>{
-    if(!name)return
     let active=true
-    void request<DungeonTimeSnapshot|null>({action:'dungeon_time',pc:pc.id,name}).then(data=>{
-      if(active)setResult({name,data:data??null,error:''})
-    }).catch(e=>{if(active)setResult({name,data:null,error:e instanceof Error?e.message:'조회 실패'})})
+    const names=JSON.parse(namesKey) as string[]
+    setResults({})
+    void Promise.all(names.map(async name=>{
+      try {
+        const data=await request<DungeonTimeSnapshot|null>({action:'dungeon_time',pc:pc.id,name})
+        if(active)setResults(prev=>({...prev,[name]:{data:data??null,error:''}}))
+      } catch(e) {
+        if(active)setResults(prev=>({...prev,[name]:{data:null,error:e instanceof Error?e.message:'조회 실패'}}))
+      }
+    }))
     return ()=>{active=false}
-  },[pc.id,name,request,revision,refresh])
-  const current=result?.name===name?result:null
-  return <Sheet title="던전 남은 시간" subtitle={pc.id+" · "+name} close={close}>
-    <button className="compact" onClick={()=>setRefresh(n=>n+1)}>갱신</button>
-    <div style={{display:'flex',gap:8,margin:'12px 0'}}>
-      <button className={category==='normal'?'primary':''} onClick={()=>setCategory('normal')}>노말</button>
-      <button className={category==='world'?'primary':''} onClick={()=>setCategory('world')}>월드</button>
+  },[pc.id,namesKey,request,revision,refresh])
+  return <Sheet title="던전 남은 시간" subtitle={pc.id} close={close}>
+    <div style={{display:'flex',gap:8}}>
+      <button className={category==='normal'?'primary':''} onClick={()=>{setCategory('normal');setIndex(0)}}>노말</button>
+      <button className={category==='world'?'primary':''} onClick={()=>{setCategory('world');setIndex(0)}}>월드</button>
+      <button className="compact" style={{marginLeft:'auto'}} onClick={()=>setRefresh(n=>n+1)}>갱신</button>
     </div>
-    {!name?<p className="muted">등록된 캐릭터가 없습니다.</p>:!current?<p className="muted">불러오는 중…</p>:current.error?<p className="error-text">{current.error}</p>:!current.data?<p className="muted">저장된 던전 시간이 없습니다.</p>:<>
-      <p className="muted small">캡처 시각: {current.data.captured_at.replace('T',' ')}</p>
-      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%, 360px),1fr))',gap:8}}>
-        {current.data[category].map((card,i)=><img key={i} src={'data:image/jpeg;base64,'+card} alt={(category==='normal'?'노말':'월드')+' 던전 '+(i+1)} style={{width:'100%',display:'block',borderRadius:6}}/>)}
-      </div>
-    </>}
+    <select aria-label="던전 선택" value={index} onChange={e=>setIndex(Number(e.target.value))}>
+      {dungeonNames[category].map((name,i)=><option key={name} value={i}>{name}</option>)}
+    </select>
+    {!pc.characters.length&&<p className="muted">등록된 캐릭터가 없습니다.</p>}
+    {pc.characters.map(name=>{
+      const current=results[name]
+      const card=current?.data?.[category]?.[index]
+      return <section key={name} style={{borderBottom:'1px solid var(--border)',paddingBottom:10}}>
+        <div className="group-heading"><strong>{name}</strong>{current?.data&&<small className="muted">{current.data.captured_at.replace('T',' ')}</small>}</div>
+        {!current?<p className="muted">불러오는 중…</p>:current.error?<p className="error-text">{current.error}</p>:!card?<p className="muted">저장된 던전 시간이 없습니다.</p>:<img src={'data:image/jpeg;base64,'+card} alt={name+' '+dungeonNames[category][index]} style={{width:'100%',display:'block',borderRadius:6,marginTop:6}}/>}
+      </section>
+    })}
   </Sheet>
 }
 
@@ -113,7 +130,7 @@ export default function App() {
   const [page,setPage]=useState<Page>('home')
   const currentPage=desktop&&page==='images'?'home':page
   const [menu,setMenu]=useState<Menu|null>(null)
-  const [dungeonName,setDungeonName]=useState('')
+  const [dungeonOpen,setDungeonOpen]=useState(false)
   const [notice,setNotice]=useState<{text:string;error:boolean}|null>(null)
   const [busy,setBusy]=useState(false)
   const pending=useRef(false)
@@ -135,7 +152,7 @@ export default function App() {
     } catch(e) {setNotice({text:e instanceof Error?e.message:'요청 실패',error:true});return false}
     finally {pending.current=false;setBusy(false)}
   },[rawRequest])
-  const logout=()=>{connection.logout();saveToken('',false);setToken('');setDungeonName('');setMenu(null);setNotice(null);setDismissed([])}
+  const logout=()=>{connection.logout();saveToken('',false);setToken('');setDungeonOpen(false);setMenu(null);setNotice(null);setDismissed([])}
   const login=(key:string,remember:boolean)=>{saveToken(key,remember);setToken(key)}
   async function run(pc:Pc,cmd:Command,all=false) {
     if(!all && !pc.online) {setNotice({text:'PC가 연결되어 있지 않습니다.',error:true});return false}
@@ -151,7 +168,7 @@ export default function App() {
   if(!pc)return <main className="login-shell"><section className="login-card">등록된 PC가 없습니다.<button onClick={logout}>연결 종료</button></section></main>
   const scheduleClass=hasSchedule(state.times)?'schedule-configured':'schedule-unconfigured'
   const menuPc=menu&&state.pcs.find(p=>p.id===menu.pc)
-  const navigate=(next:Page)=>{setPage(next);setDungeonName('');setMenu(null);window.scrollTo({top:0})}
+  const navigate=(next:Page)=>{setPage(next);setDungeonOpen(false);setMenu(null);window.scrollTo({top:0})}
   const resetFilters=()=>{setHistoryName('');setHistoryRoutine('')}
   const openHistory=(id:string,name:string,routine:string)=>{setPcId(id);setHistoryName(name);setHistoryRoutine(routine);navigate('history')}
   const historyProps={state,pc,request,mutate,busy,historyName,setHistoryName,routine:historyRoutine,setRoutine:setHistoryRoutine,day,setDay}
@@ -159,14 +176,14 @@ export default function App() {
     <header className="app-header"><div className="brand"><img src="/icon-192.png" alt=""/><div><h1>Lin2M Manager</h1><p>원격 관리</p></div></div>
       <div className="header-actions"><span className="server-online"><span className="dot online"/>연결됨</span><button type="button" className="compact" onClick={logout}>연결 종료</button></div>
     </header>
-    <PcTabs state={state} pc={pc} desktop={desktop} choose={id=>{setPcId(id);resetFilters();setDungeonName('');setMenu(null);if(currentPage==='schedule'||currentPage==='diamonds'||currentPage==='overview')navigate('home')}}/>
+    <PcTabs state={state} pc={pc} desktop={desktop} choose={id=>{setPcId(id);resetFilters();setDungeonOpen(false);setMenu(null);if(currentPage==='schedule'||currentPage==='diamonds'||currentPage==='overview')navigate('home')}}/>
     {notice&&<div role="status" className={'notice'+(notice.error?' warning':'')}><span>{notice.text}</span><button type="button" aria-label="메시지 닫기" onClick={()=>setNotice(null)}>×</button></div>}
     {serverErrorPanel}
     <main className={'workspace '+(currentPage==='home'?'home':'secondary')}>
       {currentPage==='home'&&<>
         <div className="control-column">
           <RunningStatus key={'running:'+pc.id} pc={pc} state={state} ended={connection.endedByPc[pc.id] ?? []}/>
-          <Characters key={'characters:'+pc.id} pc={pc} state={state} busy={busy} mutate={mutate} resetFilters={resetFilters} openDungeonTime={setDungeonName} openErrors={()=>{resetFilters();navigate('history')}}/>
+          <Characters key={'characters:'+pc.id} pc={pc} state={state} busy={busy} mutate={mutate} resetFilters={resetFilters} openDungeonTime={()=>setDungeonOpen(true)} openErrors={()=>{resetFilters();navigate('history')}}/>
           {desktop&&<aside className="desktop-history"><History key={pc.id} {...historyProps} compact/></aside>}
           <StatusControls key={'status:'+pc.id} desktop={desktop} pc={pc} state={state} busy={busy} mutate={mutate} request={request} openInterval={()=>setMenu({kind:'interval',pc:pc.id})}/>
           <div className="command-area">
@@ -185,7 +202,7 @@ export default function App() {
       {currentPage==='overview'&&<ReportView state={state} request={request} day={day} setDay={setDay} openHistory={openHistory}/>}
     </main>
     <nav className="bottom-nav" aria-label="화면 이동">{pages.filter(p=>!desktop||p.id!=='images').map(p=><button type="button" key={p.id} aria-current={currentPage===p.id?'page':undefined} onClick={()=>navigate(p.id)} className={`${currentPage===p.id?'active ':''}${p.id==='schedule'?scheduleClass:''}`}><span aria-hidden="true">{p.mark}</span>{p.label}</button>)}</nav>
-    {currentPage==='home'&&dungeonName&&<DungeonTimes key={pc.id+':'+dungeonName} pc={pc} name={dungeonName} request={request} revision={(state as typeof state & {dungeonTimeRev?:number}).dungeonTimeRev??0} close={()=>setDungeonName('')}/>}
+    {currentPage==='home'&&dungeonOpen&&<DungeonTimes key={pc.id} pc={pc} request={request} revision={(state as typeof state & {dungeonTimeRev?:number}).dungeonTimeRev??0} close={()=>setDungeonOpen(false)}/>}
     {menu&&menuPc&&menu.kind==='command'&&<CommandMenu key={menuPc.id+menu.cmd.name} pc={menuPc} cmd={menu.cmd} busy={busy} run={run} mutate={mutate} close={()=>setMenu(null)}/>}
     {menu&&menuPc&&menu.kind==='interval'&&<IntervalMenu key={menuPc.id} pc={menuPc} busy={busy} mutate={mutate} close={()=>setMenu(null)}/>}
     {menu&&menuPc&&menu.kind==='subgroup'&&<Sheet title={menu.name} subtitle={menuPc.id} close={()=>setMenu(null)}>
