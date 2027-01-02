@@ -4,7 +4,7 @@ import { Panel, Toggle, Sheet, RoutineButton } from './components'
 import { configuredCommands, historyDay } from './reports'
 import PushSettings from './PushSettings'
 
-export function Characters({pc, state, busy, mutate, openErrors, resetFilters}: {pc: Pc; state: Snapshot; busy: boolean; mutate: Mutate; openErrors: () => void; resetFilters: () => void}) {
+export function Characters({pc, state, busy, mutate, openErrors, resetFilters, openDungeonTime}: {pc: Pc; state: Snapshot; busy: boolean; mutate: Mutate; openErrors: () => void; resetFilters: () => void; openDungeonTime: (name:string) => void}) {
   const [accountMenu,setAccountMenu]=useState(false)
   const resetButton=useRef<HTMLButtonElement>(null)
   useEffect(()=>{
@@ -37,7 +37,7 @@ export function Characters({pc, state, busy, mutate, openErrors, resetFilters}: 
       const errors = state.errors.filter(r => r[1]===pc.id && r[2]===name)
       const log = pc.logs[name]
       return <div className="character" key={name}>
-        <label className="check-label character-name"><input aria-label={name+' 실행 대상 선택'} type="checkbox" checked={pc.selected.includes(name)} disabled={busy || !pc.online} onChange={e => change(e.target.checked ? [...pc.selected,name] : pc.selected.filter(n=>n!==name))}/><strong>{name}</strong></label>
+        <div style={{display:"flex",alignItems:"center",gap:4,minWidth:0}}><label className="check-label character-name"><input aria-label={name+' 실행 대상 선택'} type="checkbox" checked={pc.selected.includes(name)} disabled={busy || !pc.online} onChange={e => change(e.target.checked ? [...pc.selected,name] : pc.selected.filter(n=>n!==name))}/><strong>{name}</strong></label><button type="button" className="compact" style={{flexShrink:0,padding:"0 5px",minWidth:26}} title="던전 남은 시간" aria-label={name+" 던전 남은 시간"} onClick={()=>openDungeonTime(name)}>⌛</button></div>
         <div className="character-info character-status-lines">
           <div className="character-latest"><span>{log?.message || '대기'}</span><small>{log?.time?.slice(-5) || '—'}</small></div>
           {errors.length>0 && <button type="button" className="text-button error-text character-unresolved" onClick={openErrors}>⚠ {errors[0][5] || '확인 필요'} (미해결{errors.length>1?' '+errors.length+'건':''})</button>}
