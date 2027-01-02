@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useConnection } from './api'
 import type { Command, Payload, Request, Mutate, Pc } from './types'
@@ -11,11 +11,11 @@ import { ReportView } from './ReportViews'
 import JsonEditor from './JsonEditor'
 import './App.css'
 
-type Page = 'home'|'history'|'schedule'|'diamonds'|'images'|'overview'|'json'
+type Page = 'home'|'history'|'schedule'|'diamonds'|'images'|'dungeonTime'|'overview'|'json'
 const pages: {id:Page; label:string; mark:string}[] = [
   {id:'home',label:'홈',mark:'⌂'}, {id:'history',label:'이력',mark:'≡'},
   {id:'schedule',label:'스케줄',mark:'◷'}, {id:'diamonds',label:'다이아',mark:'◇'},
-  {id:'images',label:'이미지',mark:'▣'}, {id:'overview',label:'전체표',mark:'▥'}, {id:'json',label:'JSON',mark:'⊞'},
+  {id:'images',label:'이미지',mark:'▣'}, {id:'dungeonTime',label:'던전시간',mark:'◴'}, {id:'overview',label:'전체표',mark:'▥'}, {id:'json',label:'JSON',mark:'⊞'},
 ]
 type Menu = {kind:'command';pc:string;cmd:Command} | {kind:'subgroup';pc:string;name:string;items:Command[]} | {kind:'interval';pc:string}
 
@@ -71,6 +71,39 @@ function IntervalMenu({pc,busy,mutate,close}: {pc:Pc;busy:boolean;mutate:Mutate;
     <button className="sheet-action" disabled={busy} onClick={async()=>{if(await mutate({action:'status',pc:pc.id,all:true,enabled:!pc.status},'전체 PC 상태 확인 설정'))close()}}>전체 PC 상태 확인 {pc.status?'OFF':'ON'}</button>
   </Sheet>
 }
+
+type DungeonTimeSnapshot = {captured_at:string; normal:string[]; world:string[]}
+function DungeonTimes({pc,request,revision}: {pc:Pc;request:Request;revision:number}) {
+  const [selected,setSelected]=useState('')
+  const name=pc.characters.includes(selected)?selected:pc.characters[0]||''
+  const [category,setCategory]=useState<'normal'|'world'>('normal')
+  const [refresh,setRefresh]=useState(0)
+  const [result,setResult]=useState<{name:string;data:DungeonTimeSnapshot|null;error:string}|null>(null)
+  useEffect(()=>{
+    if(!name)return
+    let active=true
+    void request<DungeonTimeSnapshot|null>({action:'dungeon_time',pc:pc.id,name}).then(data=>{
+      if(active)setResult({name,data:data??null,error:''})
+    }).catch(e=>{if(active)setResult({name,data:null,error:e instanceof Error?e.message:'조회 실패'})})
+    return ()=>{active=false}
+  },[pc.id,name,request,revision,refresh])
+  const current=result?.name===name?result:null
+  return <section className="panel">
+    <div className="group-heading"><h2>던전 남은 시간</h2><button className="compact" onClick={()=>setRefresh(n=>n+1)}>갱신</button></div>
+    <label className="field">캐릭터<select value={name} onChange={e=>setSelected(e.target.value)}>{pc.characters.map(n=><option key={n}>{n}</option>)}</select></label>
+    <div style={{display:'flex',gap:8,margin:'12px 0'}}>
+      <button className={category==='normal'?'primary':''} onClick={()=>setCategory('normal')}>노말</button>
+      <button className={category==='world'?'primary':''} onClick={()=>setCategory('world')}>월드</button>
+    </div>
+    {!name?<p className="muted">등록된 캐릭터가 없습니다.</p>:!current?<p className="muted">불러오는 중…</p>:current.error?<p className="error-text">{current.error}</p>:!current.data?<p className="muted">저장된 던전 시간이 없습니다.</p>:<>
+      <p className="muted small">캡처 시각: {current.data.captured_at.replace('T',' ')}</p>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%, 360px),1fr))',gap:8}}>
+        {current.data[category].map((card,i)=><img key={i} src={'data:image/jpeg;base64,'+card} alt={(category==='normal'?'노말':'월드')+' 던전 '+(i+1)} style={{width:'100%',display:'block',borderRadius:6}}/>)}
+      </div>
+    </>}
+  </section>
+}
+
 export default function App() {
   const [token,setToken]=useState(readToken)
   const connection=useConnection(token)
@@ -150,6 +183,7 @@ export default function App() {
       {currentPage==='schedule'&&<Schedule state={state} mutate={mutate} busy={busy}/>}
       {currentPage==='diamonds'&&<Diamonds state={state} request={request} mutate={mutate} busy={busy}/>}
       {currentPage==='images'&&<Images key={pc.id} state={state} pc={pc} request={request}/>}
+      {currentPage==='dungeonTime'&&<DungeonTimes key={pc.id} pc={pc} request={request} revision={(state as typeof state & {dungeonTimeRev?:number}).dungeonTimeRev??0}/>}
       <JsonEditor active={currentPage==='json'} pcId={pc.id} request={request}/>
       {currentPage==='overview'&&<ReportView state={state} request={request} day={day} setDay={setDay} openHistory={openHistory}/>}
     </main>
