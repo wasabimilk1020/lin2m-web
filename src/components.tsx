@@ -37,7 +37,7 @@ export function RoutineButton({label, disabled, running, onRun, onMenu, title, c
       document.addEventListener('pointerdown', cleanup, true)
       const expiry = setTimeout(cleanup, 4000)
       onMenu()
-    }, 1000)
+    }, 700)
   }
   function move(e: PointerEvent<HTMLButtonElement>) {
     if (origin.current && Math.hypot(origin.current.x - e.clientX, origin.current.y - e.clientY) > 12) {
@@ -47,13 +47,13 @@ export function RoutineButton({label, disabled, running, onRun, onMenu, title, c
   function end() { clear(); origin.current = null }
   function context(e: MouseEvent<HTMLButtonElement>) {
     e.preventDefault()
-    // 모바일 브라우저의 기본 길게 누르기는 취소하고 자체 1초 타이머를 유지한다.
+    // 모바일 브라우저의 기본 길게 누르기는 취소하고 자체 0.7초 타이머를 유지한다.
     if (pointerType.current === 'touch') return
     clear(); suppress.current = true
     if (e.button === 2 && !disabled && !running) onMenu()
   }
   return <button type="button" className={'long-press-target ' + className + (running ? ' running' : '')}
-    aria-pressed={pressed} title={title || '클릭: 현재 PC · 우클릭 또는 1초 터치: 메뉴'}
+    aria-pressed={pressed} title={title || '클릭: 현재 PC · 우클릭 또는 0.7초 터치: 메뉴'}
     disabled={disabled || running} onPointerDown={down} onPointerMove={move}
     onPointerUp={end} onPointerLeave={end} onPointerCancel={() => {suppress.current = true; end()}}
     onContextMenu={context} onKeyDown={e => { if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {e.preventDefault(); onMenu()} }}
