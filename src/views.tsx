@@ -4,7 +4,7 @@ import { Panel, Toggle, Sheet, RoutineButton } from './components'
 import { configuredCommands, historyDay } from './reports'
 import PushSettings from './PushSettings'
 
-export function Characters({pc, state, busy, mutate, openErrors, resetFilters, openDungeonTime}: {pc: Pc; state: Snapshot; busy: boolean; mutate: Mutate; openErrors: () => void; resetFilters: () => void; openDungeonTime: (name:string) => void}) {
+export function Characters({pc, state, busy, mutate, openErrors, resetFilters, openDungeonTime}: {pc: Pc; state: Snapshot; busy: boolean; mutate: Mutate; openErrors: () => void; resetFilters: () => void; openDungeonTime: () => void}) {
   const [accountMenu,setAccountMenu]=useState(false)
   const resetButton=useRef<HTMLButtonElement>(null)
   useEffect(()=>{
@@ -20,7 +20,7 @@ export function Characters({pc, state, busy, mutate, openErrors, resetFilters, o
   },[])
   const all = pc.characters.length > 0 && pc.characters.every(n => pc.selected.includes(n))
   const change = (names: string[]) => void mutate({action:'select',pc:pc.id,names})
-  return <Panel title="캐릭터 상태" className="characters-panel" action={<span className="muted small">{pc.selected.length}/{pc.characters.length} 선택</span>}>
+  return <Panel title="캐릭터 상태" className="characters-panel" action={<div style={{display:"flex",alignItems:"center",gap:8}}><span className="muted small">{pc.selected.length}/{pc.characters.length} 선택</span><button type="button" className="compact" title="던전 남은 시간" aria-label="던전 남은 시간" onClick={openDungeonTime}>⌛</button></div>}>
     <div className="character-controls">
       <label className="check-label"><input type="checkbox" checked={all} disabled={busy || !pc.online || !pc.characters.length} onChange={e => change(e.target.checked ? pc.characters : [])}/>전체 선택</label>
       <RoutineButton className="compact" label="계정 갱신" disabled={busy} onRun={()=>{if(pc.online)void mutate({action:'account',pc:pc.id},'계정 요청')}} onMenu={()=>setAccountMenu(true)}/>
@@ -37,7 +37,7 @@ export function Characters({pc, state, busy, mutate, openErrors, resetFilters, o
       const errors = state.errors.filter(r => r[1]===pc.id && r[2]===name)
       const log = pc.logs[name]
       return <div className="character" key={name}>
-        <div style={{display:"flex",alignItems:"center",gap:4,minWidth:0}}><label className="check-label character-name"><input aria-label={name+' 실행 대상 선택'} type="checkbox" checked={pc.selected.includes(name)} disabled={busy || !pc.online} onChange={e => change(e.target.checked ? [...pc.selected,name] : pc.selected.filter(n=>n!==name))}/><strong>{name}</strong></label><button type="button" className="compact" style={{flexShrink:0,padding:"0 5px",minWidth:26}} title="던전 남은 시간" aria-label={name+" 던전 남은 시간"} onClick={()=>openDungeonTime(name)}>⌛</button></div>
+        <label className="check-label character-name"><input aria-label={name+' 실행 대상 선택'} type="checkbox" checked={pc.selected.includes(name)} disabled={busy || !pc.online} onChange={e => change(e.target.checked ? [...pc.selected,name] : pc.selected.filter(n=>n!==name))}/><strong>{name}</strong></label>
         <div className="character-info character-status-lines">
           <div className="character-latest"><span>{log?.message || '대기'}</span><small>{log?.time?.slice(-5) || '—'}</small></div>
           {errors.length>0 && <button type="button" className="text-button error-text character-unresolved" onClick={openErrors}>⚠ {errors[0][5] || '확인 필요'} (미해결{errors.length>1?' '+errors.length+'건':''})</button>}
